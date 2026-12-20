@@ -1,0 +1,79 @@
+// Local preview of the relay: runs relay/Code.gs in Node with fake Apps Script
+// services, so the portals and the board protocol can be tried without Google.
+//
+//   node tools/preview-server.js            → http://localhost:8787
+//
+// Emails are printed to the console instead of sent. State lives in memory.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const RELAY = path.join(__dirname, '..', 'relay');
+const PORT = +process.env.PORT || 8787;
+const BASE = `http://localhost:${PORT}/exec`;
+
+const props = {}, cache = {}, sent = [];
+const out = (content, mime) => ({ content, mime,
+  setMimeType(m) { this.mime = m; return this; }, setTitle() { return this; }, addMetaTag() { return this; },
+  setFaviconUrl() { return this; }, getContent() { return this.content; } });
+
+// Minimal HtmlService templating: <?= x ?> (escaped; JSON in <script>), <?!= x ?> (raw).
+function template(file) {
+  const src = fs.readFileSync(path.join(RELAY, file + '.html'), 'utf8');
+  const t = { evaluate() {
+    const scope = Object.assign({}, this, { include: ctx.include });
+    const html = src.replace(/<\?(!?)=\s*([\s\S]*?)\s*\?>/g, (_, raw, expr) => {
+      const v = vm.runInNewContext(expr, scope);
+      return raw ? String(v) : JSON.stringify(v);   // our only <?= ?> uses are inside <script>
+    });
+    return out(html, 'text/html');
+  } };
+  return t;
+}
+
+const ctx = vm.createContext({
+  console, JSON, Math, Date, Object, String, Number, Array, Set, Error,
+  PropertiesService: { getScriptProperties: () => ({
+    getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
+  CacheService: { getScriptCache: () => ({
+    get: k => (cache[k] && cache[k].exp > Date.now() ? cache[k].v : null),
+    put: (k, v, s) => { cache[k] = { v: String(v), exp: Date.now() + (s || 600) * 1000 }; },
+    remove: k => { delete cache[k]; } }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  MailApp: { getRemainingDailyQuota: () => 100 - sent.length,
+    sendEmail: m => { sent.push(m); console.log(`\n📧 ${m.subject}\n   ${m.body.split('\n')[0]}`); } },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'you@example.com' }) },
+  ScriptApp: { getService: () => ({ getUrl: () => BASE }) },
+  ContentService: { createTextOutput: s => out(s, 'text/plain'), MimeType: { TEXT: 'text/plain' } },
+  HtmlService: { createTemplateFromFile: template,
+    createHtmlOutputFromFile: f => out(fs.readFileSync(path.join(RELAY, f + '.html'), 'utf8'), 'text/html'),
+    createHtmlOutput: h => out(h, 'text/html') },
+  Logger: { log: s => console.log(s) },
+});
+vm.runInContext(fs.readFileSync(path.join(RELAY, 'Code.gs'), 'utf8'), ctx, { filename: 'Code.gs' });
+ctx.setup();
+ctx.__sent = sent;
+
+http.createServer((req, res) => {
+  const u = new URL(req.url, BASE);
+  if (u.pathname === '/api' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => body += c);
+    req.on('end', () => {
+      const { token, action, args } = JSON.parse(body || '{}');
+      let r;
+      try { r = { result: ctx.api(token, action, args) }; } catch (e) { r = { error: e.message }; }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(r));
+    });
+    return;
+  }
+  if (u.pathname === '/exec') {
+    const o = ctx.doGet({ parameter: Object.fromEntries(u.searchParams) });
+    res.writeHead(200, { 'Content-Type': o.mime + '; charset=utf-8' });
+    return res.end(o.content);
+  }
+  if (u.pathname === '/__emails') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(sent)); }
+  res.writeHead(302, { Location: JSON.parse(props.KEYS) && ctx.links_().admin }); res.end();
+}).listen(PORT, () => console.log(`\nPreview running: ${ctx.links_().admin}`));

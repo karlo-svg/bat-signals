@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<script>window.BAT_TOKEN = <?= token ?>;</script>
+<?!= include('Shared') ?>
+<style>
+  body { background: #0e0f13; color: #eef; min-height: 100vh; }
+  h1 { font-size: 24px; margin: 4px 0 10px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .card { background: #191b22; border: 1px solid #2a2d38; }
+  .tabs { display: flex; gap: 6px; position: sticky; top: 0; background: #0e0f13; padding: 8px 0; z-index: 5; }
+  .tabs button { flex: 1; padding: 12px; border-radius: 12px; background: #20232c; color: #aab; font-weight: 800; }
+  .tabs button.on { background: #fff; color: #111; }
+  .tabs .dotalert { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; margin-left: 4px; vertical-align: middle; }
+  .b { padding: 14px; border-radius: 14px; font-weight: 800; background: #2a2d38; color: #fff; width: 100%; margin-top: 8px; font-size: 16px; }
+  .b:disabled { opacity: .5; }
+  .go { background: #2fd17a; color: #062b16; font-size: 19px; padding: 18px; }
+  .warn { background: #ffb703; color: #2b1d00; }
+  .blue { background: #4d7cff; }
+  .danger { background: #3a1d22; color: #ff9aa5; }
+  .pill { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 800; background: #2a2d38; }
+  .ok { background: #12391f; color: #6dffa6; }
+  .bad { background: #3a1d22; color: #ff9aa5; }
+  input, textarea, select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #333849; background: #0e0f13; color: #fff; margin-top: 6px; }
+  label { font-size: 13px; opacity: .8; display: block; margin-top: 10px; }
+  .stages button { display: block; width: 100%; text-align: left; padding: 10px 12px; margin: 4px 0; border-radius: 10px; background: #20232c; color: #ccd; }
+  .stages button.cur { background: #ff7a00; color: #fff; font-weight: 800; }
+  .stages button.past { opacity: .5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chips button { padding: 8px 10px; border-radius: 10px; background: #20232c; color: #ccd; font-size: 13px; }
+  .badgepick label { display: flex; gap: 8px; align-items: center; opacity: 1; margin: 6px 0; font-size: 14px; }
+  .badgepick input { width: auto; margin: 0; }
+  .big { font-size: 22px; font-weight: 900; }
+  .link { word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #0e0f13; padding: 8px; border-radius: 8px; margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid2 .b { margin-top: 0; }
+  li { margin: 5px 0; }
+  ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🦇 Bat Signal HQ</h1>
+  <div class="tabs">
+    <button data-tab="juice" class="on">🍊 Juice<span id="jAlert"></span></button>
+    <button data-tab="puzzle">🧩 Puzzle<span id="pAlert"></span></button>
+    <button data-tab="setup">⚙️ Setup</button>
+  </div>
+
+  <!-- ===== JUICE ===== -->
+  <section id="tab-juice">
+    <div class="card">
+      <div class="row"><div class="grow big" id="jHead"></div><span class="pill" id="jBoard"></span></div>
+      <div class="tiny muted" id="jSub"></div>
+      <button class="b go" id="jNext"></button>
+      <label>Note to show on their tracker (optional)</label>
+      <div class="row"><input id="jNote" placeholder="e.g. Sourcing the finest blood oranges"><button class="b" style="width:auto;margin-top:6px" id="jNoteBtn">Save</button></div>
+      <div class="stages" id="jStages" style="margin-top:12px"></div>
+      <button class="b danger" id="jCancel">Cancel order</button>
+    </div>
+    <div class="card">
+      <h2>💆 Coupons</h2>
+      <div id="jCoupon"></div>
+      <div class="grid2" style="margin-top:8px"><button class="b" id="jRefill">Refill book</button><div class="tiny muted" id="jLeft" style="align-self:center"></div></div>
+      <ul class="tiny" id="jUsed"></ul>
+    </div>
+    <div class="card"><h2>📜 Recent reviews</h2><ul class="tiny" id="jHist"></ul></div>
+  </section>
+
+  <!-- ===== PUZZLE ===== -->
+  <section id="tab-puzzle" class="hidden">
+    <div class="card">
+      <div class="row"><div class="grow big" id="pHead"></div><span class="pill" id="pBoard"></span></div>
+      <div class="tiny muted" id="pSub"></div>
+      <label>Note (optional)</label>
+      <input id="pNote" placeholder="e.g. Bringing snacks. Clear the big table.">
+      <div class="grid2" style="margin-top:8px">
+        <button class="b go" id="pAccept">✅ Accept</button>
+        <button class="b blue" id="pOnway">🏃 On my way</button>
+      </div>
+      <label>…or suggest another time</label>
+      <input id="pWhen" placeholder="Saturday 2pm">
+      <div class="chips" id="pChips"></div>
+      <button class="b warn" id="pPropose">📅 Suggest this time</button>
+      <button class="b danger" id="pReset">Clear summons</button>
+    </div>
+    <div class="card">
+      <h2>🏆 Log a finished puzzle</h2>
+      <label>Puzzle name</label><input id="cName" placeholder="1000-piece Lighthouse at Dusk">
+      <label>Pieces</label><input id="cPieces" type="number" inputmode="numeric" placeholder="1000">
+      <label>Badges earned</label><div class="badgepick" id="cBadges"></div>
+      <label>Hall of Fame note</label><input id="cNote" placeholder="Someone hid the last piece in their sock">
+      <button class="b go" id="cDone">Add to Hall of Fame 🎉</button>
+    </div>
+    <div class="card"><h2>🏛️ Hall of Fame</h2><ul class="tiny" id="pHof"></ul></div>
+  </section>
+
+  <!-- ===== SETUP ===== -->
+  <section id="tab-setup" class="hidden">
+    <div class="card">
+      <h2>Names & alerts</h2>
+      <label>Your name (shown on portals)</label><input id="sKarlo">
+      <label>Juice recipient</label><input id="sJuice">
+      <label>Puzzle recipient</label><input id="sPuzzle">
+      <label>Alert email (blank = this Google account)</label><input id="sEmail" type="email">
+      <button class="b go" id="sSave">Save</button>
+      <div class="tiny muted" id="sQuota" style="margin-top:6px"></div>
+    </div>
+    <div class="card" id="sLinks"></div>
+    <div class="card">
+      <h2>💡 Light override</h2>
+      <div class="tiny muted">For seasonal modes or testing. Overrides the normal status colour.</div>
+      <label>Board</label><select id="oGift"><option value="juice">Juice</option><option value="puzzle">Puzzle</option></select>
+      <label>Pattern</label>
+      <select id="oPat"><option value="none">None (normal behaviour)</option><option>solid</option><option>breathe</option><option>pulse</option><option>blink</option><option>rainbow</option><option>sparkle</option><option>off</option></select>
+      <div class="grid2"><div><label>Colour</label><input id="oCol" type="color" value="#ff2266" style="height:48px;padding:4px"></div>
+        <div><label>Hours (0 = until cleared)</label><input id="oHours" type="number" value="1"></div></div>
+      <button class="b" id="oSet">Apply</button>
+    </div>
+    <div class="card">
+      <h2>🔄 Firmware</h2>
+      <div class="tiny muted">Boards check GitHub once a day. This asks one to check on its next poll.</div>
+      <div class="grid2" style="margin-top:8px"><button class="b" data-ota="juice">Juice board</button><button class="b" data-ota="puzzle">Puzzle board</button></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  let V = null, tab = 'juice';
+  const LONG_AGO = 90 * 1000;
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    ['juice', 'puzzle', 'setup'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== tab));
+  });
+
+  function boardPill(el, b) {
+    const on = b && Date.now() - b.at < LONG_AGO;
+    el.className = 'pill ' + (on ? 'ok' : 'bad');
+    el.textContent = b ? (on ? '● board online' : '○ board seen ' + ago(b.at)) + ' · v' + b.fw : '○ board never seen';
+    el.title = b ? 'Wi-Fi ' + b.rssi + ' dBm' : '';
+  }
+
+  function render(v) {
+    V = v;
+    const J = v.juice, P = v.puzzle;
+    // --- juice ---
+    boardPill($('#jBoard'), J.board);
+    const live = J.stage >= 0;
+    $('#jHead').textContent = live ? (J.double ? '🍊🍊 DOUBLE · ' : '🍊 ') + J.stages[J.stage].title : 'No order';
+    $('#jSub').textContent = live ? `Order #${J.orderId} from ${J.name}, placed ${ago(J.orderedAt)}` + (J.spamCount ? ` · pressed again ×${J.spamCount}` : '') : 'Waiting for ' + J.name + ' to press.';
+    const nxt = live ? J.stage + 1 : 0;
+    $('#jNext').textContent = !live ? 'Start an order manually' : nxt < J.stages.length ? 'Next: ' + J.stages[nxt].icon + ' ' + J.stages[nxt].title : 'Waiting for their rating…';
+    $('#jNext').disabled = live && nxt >= J.stages.length;
+    $('#jNext').dataset.to = nxt;
+    $('#jCancel').classList.toggle('hidden', !live);
+    $('#jStages').innerHTML = J.stages.map((s, i) => `<button data-to="${i}" class="${i === J.stage ? 'cur' : i < J.stage ? 'past' : ''}">${s.icon} ${s.title}</button>`).join('');
+    if (document.activeElement !== $('#jNote')) $('#jNote').value = J.karloNote || '';
+    $('#jAlert').innerHTML = (J.stage === 0 || (J.coupons.active && J.coupons.active.status === 'requested')) ? '<span class="dotalert"></span>' : '';
+    const c = J.coupons.active;
+    $('#jCoupon').innerHTML = c ? `<div class="big">${esc(c.title)}</div><div class="tiny muted">Redeemed ${ago(c.at)} · ${c.status}</div>
+      <div class="grid2" style="margin-top:8px">${c.status === 'requested' ? '<button class="b warn" data-cs="accepted">On it 👐</button>' : '<span></span>'}
+      <button class="b go" data-cs="done">Done ✓</button></div>` : '<div class="tiny muted">No coupon waiting.</div>';
+    $('#jLeft').textContent = J.coupons.left + ' left in the book · ' + J.coupons.usedCount + ' used';
+    $('#jUsed').innerHTML = (J.couponsUsed || []).map(u => `<li>${esc(u.title)} · ${dateStr(u.at)}</li>`).join('');
+    $('#jHist').innerHTML = J.history.map(h => `<li>${dateStr(h.at)} ${'🍊'.repeat(h.stars)} ${h.double ? '(double)' : ''} ${h.comment ? '· "' + esc(h.comment) + '"' : ''}</li>`).join('') || '<li class="muted">None yet.</li>';
+
+    // --- puzzle ---
+    boardPill($('#pBoard'), P.board);
+    const head = { idle: '😴 No summons', pending: P.urgent ? '🚨 PUZZLE EMERGENCY' : '🧩 Summoned!', accepted: '✅ Accepted', onway: '🏃 On your way',
+                   proposed: '📅 You proposed ' + (P.proposal ? P.proposal.when : ''), scheduled: '🗓️ Date set: ' + (P.proposal ? P.proposal.when : '') }[P.status];
+    $('#pHead').textContent = P.celebrating ? '🏆 Celebrating!' : head;
+    $('#pSub').textContent = P.status === 'pending' ? `${P.name} summoned you ${ago(P.requestedAt)}` + (P.spamCount ? ` · again ×${P.spamCount}` : '')
+      : `Streak ${P.streak} wk · ${P.totalSessions} puzzles · ${P.totalPieces} pieces`;
+    $('#pAlert').innerHTML = P.status === 'pending' ? '<span class="dotalert"></span>' : '';
+    if (!$('#cBadges').children.length) $('#cBadges').innerHTML = P.badges.map(b => `<label><input type="checkbox" value="${b.key}"> ${b.icon} ${esc(b.title)}</label>`).join('');
+    $('#pHof').innerHTML = P.sessions.map((s, i) => `<li><b>${esc(s.name)}</b> · ${s.pieces || '?'} pcs · ${dateStr(s.at)} <button class="pill bad" data-del="${i}">delete</button></li>`).join('') || '<li class="muted">Empty.</li>';
+
+    // --- setup ---
+    const C = v.config;
+    if (!$('#sKarlo').matches(':focus')) {
+      $('#sKarlo').value = C.karloName; $('#sJuice').value = C.juice.name; $('#sPuzzle').value = C.puzzle.name; $('#sEmail').value = C.alertEmail || '';
+    }
+    $('#sQuota').textContent = 'Emails left today: ' + v.mailLeft;
+    const L = v.links;
+    $('#sLinks').innerHTML = '<h2>🔗 Links</h2>' + ['juice', 'puzzle'].map(g =>
+      `<div style="margin-top:10px"><b>${g === 'juice' ? '🍊 Juice' : '🧩 Puzzle'}</b> <span class="tiny muted">light now: ${esc(v[g].led)}</span>
+       <div class="tiny" style="margin-top:6px">Portal (send to ${esc(C[g].name)}):</div><div class="link" data-copy="${esc(L[g].portal)}">${esc(L[g].portal)}</div>
+       <div class="tiny" style="margin-top:6px">Board link (paste into BatSignal-Setup):</div><div class="link" data-copy="${esc(L[g].device)}">${esc(L[g].device)}</div></div>`).join('') +
+      '<div class="tiny muted" style="margin-top:8px">Tap a link to copy it.</div>';
+  }
+
+  // Two taps instead of confirm(): pop-up dialogs are unreliable inside Apps Script pages.
+  function sure(btn) {
+    if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; return true; }
+    btn.dataset.label = btn.textContent; btn.dataset.armed = 1; btn.textContent = 'Tap again to confirm';
+    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 3000);
+    return false;
+  }
+  const act = (btn, action, args, msg) => busy(btn, call(action, args)).then(v => { render(v); if (msg) toast(msg); });
+
+  // juice
+  $('#jNext').onclick = e => act(e.target, 'stage', { gift: 'juice', to: +e.target.dataset.to, note: $('#jNote').value }, '🍊 Tracker updated');
+  $('#jStages').onclick = e => { const b = e.target.closest('button'); if (b) act(b, 'stage', { gift: 'juice', to: +b.dataset.to }, 'Stage set'); };
+  $('#jNoteBtn').onclick = e => act(e.target, 'note', { gift: 'juice', note: $('#jNote').value }, 'Note saved');
+  $('#jCancel').onclick = e => { if (sure(e.target)) act(e.target, 'stage', { gift: 'juice', to: -1, note: '' }, 'Order cancelled'); };
+  $('#jCoupon').onclick = e => { const b = e.target.closest('[data-cs]'); if (b) act(b, 'couponStatus', { gift: 'juice', status: b.dataset.cs }, 'Coupon updated'); };
+  $('#jRefill').onclick = e => act(e.target, 'refill', { gift: 'juice' }, '💆 Coupon book refilled');
+
+  // puzzle
+  const nextDay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString(undefined, { weekday: 'long' }); };
+  $('#pChips').innerHTML = ['Tonight 8pm', 'Tomorrow evening', nextDay(2) + ' afternoon', 'This weekend', 'In 1 hour'].map(t => `<button>${t}</button>`).join('');
+  $('#pChips').onclick = e => { if (e.target.tagName === 'BUTTON') $('#pWhen').value = e.target.textContent; };
+  $('#pAccept').onclick = e => act(e.target, 'accept', { gift: 'puzzle', note: $('#pNote').value }, '✅ Accepted. Their light is green.');
+  $('#pOnway').onclick = e => act(e.target, 'onway', { gift: 'puzzle', note: $('#pNote').value }, '🏃 They know you\'re coming');
+  $('#pPropose').onclick = e => { if (!$('#pWhen').value.trim()) return toast('Pick a time first');
+    act(e.target, 'propose', { gift: 'puzzle', when: $('#pWhen').value, note: $('#pNote').value }, '📅 Proposal sent. Their light is blue.'); };
+  $('#pReset').onclick = e => { if (sure(e.target)) act(e.target, 'reset', { gift: 'puzzle' }, 'Cleared'); };
+  $('#cDone').onclick = e => {
+    const badges = [...document.querySelectorAll('#cBadges input:checked')].map(x => x.value);
+    act(e.target, 'complete', { gift: 'puzzle', name: $('#cName').value, pieces: +$('#cPieces').value, note: $('#cNote').value, badges }, '🏆 Logged! Their light is partying.')
+      .then(() => { ['#cName', '#cPieces', '#cNote'].forEach(s => $(s).value = ''); document.querySelectorAll('#cBadges input').forEach(x => x.checked = false); confetti(); });
+  };
+  $('#pHof').onclick = e => { const b = e.target.closest('[data-del]'); if (b && sure(b)) act(b, 'deleteSession', { gift: 'puzzle', i: +b.dataset.del }); };
+
+  // setup
+  $('#sSave').onclick = e => act(e.target, 'settings', { karloName: $('#sKarlo').value, juiceName: $('#sJuice').value, puzzleName: $('#sPuzzle').value, alertEmail: $('#sEmail').value }, 'Saved');
+  $('#sLinks').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
+  $('#oSet').onclick = e => {
+    const h = $('#oCol').value, n = parseInt(h.slice(1), 16);
+    act(e.target, 'override', { gift: $('#oGift').value, pattern: $('#oPat').value, r: n >> 16 & 255, g: n >> 8 & 255, b: n & 255, period: 2500, hours: +$('#oHours').value }, 'Light updated (within ~30 s)');
+  };
+  document.querySelectorAll('[data-ota]').forEach(b => b.onclick = () => act(b, 'otaNow', { gift: b.dataset.ota }, 'Board will check for updates on its next poll'));
+
+  startPolling(() => call('view').then(render).catch(e => console.warn(e)), 10000);
+</script>
+</body>
+</html>

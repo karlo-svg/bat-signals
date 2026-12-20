@@ -1,0 +1,83 @@
+# Builds the board firmware on every push, and publishes it as an update.
+#
+#  - Push a tag like v2      → a normal release. Every board picks it up within a day.
+#  - Run this workflow by hand with "publish to test" → overwrites the "test"
+#    pre-release, which only the spare board (update channel "test") follows.
+#
+# The FW_VERSION number in batsignal.ino must go up for boards to take an update.
+name: firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  workflow_dispatch:
+    inputs:
+      publish_test:
+        description: Publish this build to the "test" release (spare board only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  FQBN: esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,CDCOnBoot=default
+  ESP32_CORE: ""          # e.g. "@3.3.0" to pin the board package version
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install board package and libraries
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install "esp32:esp32${ESP32_CORE}"
+          arduino-cli lib install "WiFiManager@2.0.17"
+          arduino-cli core list
+
+      - name: Compile
+        run: |
+          arduino-cli compile --fqbn "$FQBN" --output-dir build --warnings default firmware/batsignal
+          ls -l build
+
+      - name: Package update files
+        run: |
+          mkdir dist
+          cp build/batsignal.ino.bin dist/batsignal.bin
+          cp build/batsignal.ino.merged.bin dist/batsignal-first-flash.bin
+          VER=$(grep -E '^#define FW_VERSION' firmware/batsignal/batsignal.ino | awk '{print $3}')
+          MD5=$(md5sum dist/batsignal.bin | cut -d' ' -f1)
+          echo "$VER $MD5" > dist/version.txt
+          echo "FW_VERSION=$VER" >> "$GITHUB_ENV"
+          cat dist/version.txt
+          SIZE=$(stat -c %s dist/batsignal.bin)
+          echo "App size: $SIZE bytes (partition holds 3 MB)"
+          test "$SIZE" -lt 3000000
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: batsignal-v${{ env.FW_VERSION }}
+          path: dist/
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Bat Signal firmware $GITHUB_REF_NAME (FW_VERSION $FW_VERSION)" --notes "Boards on the stable channel install this within a day."
+
+      - name: Publish to test channel
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Test channel (spare board only)" --notes "Overwritten on every test build." --target "$GITHUB_SHA"
+          gh release upload test dist/* --clobber

@@ -1,0 +1,126 @@
+# Bat Signals 🦇
+
+*Two one-button gifts: press it, and Karlo is summoned.*
+
+A small white box sits at a friend's home with one button and one status light. Pressing it sends Karlo a request, and the friend follows its progress on a silly, over-the-top web page. There are two flavours:
+
+- **JuiceTracker** 🍊: order fresh juice like a coupon book, then watch it move through a pizza-tracker of absurd stages ("Oranges personally selected", "Ice consulted", "En route (on foot)"). Includes backrub coupons, a *Squeeze the Orange* tapping game and juice reviews.
+- **Puzzle Summons** 🧩: summon Karlo for a jigsaw session. He accepts or counter-proposes a time. Includes a weekly streak, joke badges, a Hall of Fame and a daily slide puzzle.
+
+| | |
+|---|---|
+| **Name** | Bat Signals (JuiceTracker + Puzzle Summons) |
+| **Link** | This repo |
+| **Problem** | "Text me when you want juice" is easy to forget and less fun. A physical button and a live tracker turn a small favour into a running joke and a gift. |
+| **For** | Two friends, as Christmas 2026 gifts. The pattern works for any "press to request, watch it progress" loop. |
+| **What it does** | Button press → Apps Script relay → email to Karlo. Karlo moves the status forward from a phone page; the friend's light (amber → pulsing green) and web portal update within seconds. Boards update their own firmware over the internet from this repo's releases, with automatic rollback. |
+| **Built with** | ESP32-S3 (Arduino, WiFiManager, HTTPS OTA with rollback), Google Apps Script (HtmlService, Properties, Cache, MailApp), plain HTML/CSS/JS portals, GitHub Actions for firmware builds. |
+| **Status** | Prototype, December 2026. Portals and relay tested in a local preview; firmware compiled in CI. |
+| **Shareable publicly** | Yes. No names, emails, links or keys are in the repo: they live in the Apps Script project's properties and are set from the control page. MIT licensed. |
+
+## How it works
+
+```
+ [BOOT button] ──press──► Apps Script web app ──email──► Karlo's phone
+  ESP32-S3 box ◄─colour──  (state + portals)   ◄─taps─── Karlo's control page
+                              │
+                              └──► friend's portal (live tracker, games, coupons)
+
+ Once a day: box ──HTTPS──► github.com/karlo-svg/bat-signals/releases/latest  (new firmware?)
+```
+
+- One firmware for both boxes. The link pasted during setup carries a device key, and the relay decides what a press means and what the light shows. New light patterns or seasonal modes can usually be done from the relay or the control page's **Light override** without touching the firmware.
+- The board polls every 15 s. A press is sent immediately; if it fails the light blinks red and it keeps retrying.
+
+### The light
+
+| Gift | Light | Meaning |
+|---|---|---|
+| Juice | solid amber | order received |
+| | breathing amber | being made |
+| | pulsing green | en route / ready |
+| | breathing green (20 min) | delivered |
+| | breathing pink | backrub coupon accepted |
+| Puzzle | solid amber / fast amber blink | summoned / **puzzle emergency** |
+| | pulsing green | accepted, or Karlo is on the way |
+| | breathing blue | Karlo proposed another time |
+| | breathing green | the time is agreed |
+| | rainbow (10 min) | puzzle finished, celebrate |
+| Both | slow dim red blink | can't reach the internet |
+| | dim blue | setup hotspot is open |
+| | purple | installing an update |
+
+### The button
+
+- **Short press**: request (juice / summons).
+- **Long press (1.2 s, you'll see a white double flash)**: the variant: *make it a double* / *puzzle emergency*. Pressing again while a request is open upgrades it.
+- **Hold 12 s**: forget Wi-Fi and settings and reopen the setup hotspot (the light flickers blue from 5 s on as a warning).
+
+## Setup
+
+### 1. Relay (once, about 10 minutes)
+
+1. At [script.google.com](https://script.google.com), create a project called *Bat Signals*.
+2. Add the files from `relay/`: `Code.gs`, plus HTML files named exactly `Shared`, `Juice`, `Puzzle` and `Admin`. In Project Settings, tick *Show "appsscript.json"* and paste in `relay/appsscript.json` (set the `timeZone` to yours; it decides when puzzle "weeks" start).
+3. Select the `setup` function and press **Run**. Approve the permissions (send email as you).
+4. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Copy the URL.
+5. Run `showLinks` and open the **Admin** link on your phone. Bookmark it / add it to your home screen.
+6. In **⚙️ Setup**, enter your name, the two recipients' names, and the alert email. The links for each portal and board are listed there too.
+
+Later code changes: **Deploy → Manage deployments → edit → Version: New version**, so the URL stays the same.
+
+### 2. Boards (once per board, over USB)
+
+The first upload must be over USB; every later update comes over the internet.
+
+**Option A, Arduino IDE.** Install *esp32 by Espressif* (v3.x) and the *WiFiManager* library by tzapu. Pick **ESP32S3 Dev Module**, then **Flash Size 16MB**, **Partition Scheme "16M Flash (3MB APP/9.9MB FATFS)"**, **PSRAM "OPI PSRAM"**. Open `firmware/batsignal/batsignal.ino` and upload through the **UART/COM** USB-C port.
+
+> The partition scheme matters: it's set by the first USB upload, and every future over-the-air update has to fit it.
+
+**Option B, no Arduino.** Download `batsignal-first-flash.bin` from the latest release and write it at address `0x0` with [ESP Web Flasher](https://espressif.github.io/esptool-js/) in Chrome.
+
+### 3. Wi-Fi at the recipient's home
+
+1. Plug the box in. The light glows dim blue.
+2. On your phone, join the **BatSignal-Setup** Wi-Fi, and the setup page opens (or browse to 192.168.4.1).
+3. Pick their home Wi-Fi and enter its password, then paste that box's **board link** from the control page. Leave the LED pin at 48 (try 38 if the light stays dark) and the update channel at `stable`.
+4. An amber glow means it's connected. Press the button and check your email.
+
+The spare board: give it either board link (presses will act like that gift, which is handy for testing) and set its update channel to `test`.
+
+## Updating the firmware (no visit needed)
+
+1. Change the code and **raise `FW_VERSION`** in `batsignal.ino`.
+2. Test on the spare board: in GitHub, **Actions → firmware → Run workflow** (with *publish to test* ticked). Then power-cycle the spare board; it checks 2 minutes after boot. (The *Firmware* buttons on the control page also work: each board only ever looks at its own channel, so asking the real boxes to check is harmless.)
+3. Happy with it? Push a tag, e.g. `git tag v2 && git push --tags`. Both gift boxes install it within a day.
+
+Safety nets: the download only comes from this repo's GitHub releases, over HTTPS with certificate checks and an MD5 check. A new version must reach the relay within 5 minutes of starting, or the board rolls back to the previous version and skips that version from then on. A crash at boot also triggers the rollback.
+
+## Enclosure (no soldering)
+
+LeMotech ABS box, inside 75 × 45 × 20 mm.
+
+1. Stick the board flat on thin 3M foam tape with the USB-C end against a short wall. Notch that wall for the cable. Use the port that powers it (the one marked UART/COM on most boards).
+2. Drill an 8–10 mm hole in the lid over **BOOT** (centred, so presses don't land on RST). A pencil eraser or a cut-down bottle cap makes a nice plunger.
+3. Drill a 3–5 mm hole over the RGB LED and fill it from inside with clear hot glue for a frosted status window.
+4. Label the lid: **PRESS FOR JUICE** / **SUMMON THE PUZZLER**.
+5. Power from a name-brand USB-C wall charger. It draws about 0.5 W.
+
+## Try it without hardware
+
+```
+node tools/preview-server.js
+```
+
+This runs the relay locally with fake Google services (emails print to the console) and prints links for the admin page and both portals. The board side can be poked with curl: `curl "http://localhost:8787/exec?d=<key>&press=long"`.
+
+## Known limits
+
+- Board → relay traffic uses `setInsecure()` (no certificate check), like Review Firefly; the relay only ever returns a colour. Firmware downloads *are* certificate-checked, against the roots in `certs.h`.
+- Apps Script pages show Google's small "created by a Google Apps Script user" banner.
+- Email alerts only. Text messages need a paid SMS service with US carrier registration.
+- Gmail allows about 100 alert emails a day from a personal account; presses within a minute of the last alert don't send another email (upgrades to a double/emergency always do).
+
+## Credits
+
+Built by Karlo with Claude (Anthropic) as a coding partner. Device pattern adapted from [Review Firefly](https://github.com/phageco/review-firefly). MIT licensed.

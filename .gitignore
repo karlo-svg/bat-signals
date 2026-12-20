@@ -1,0 +1,19 @@
+# Secrets and personal data: links, keys and emails live in Apps Script properties only
+*.json
+!relay/appsscript.json
+*.key
+*.pem
+secrets*
+.env*
+.clasp.json
+
+# Build output
+build/
+dist/
+*.bin
+*.elf
+
+# Editors / OS
+.vscode/
+.DS_Store
+node_modules/

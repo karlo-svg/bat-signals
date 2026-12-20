@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<script>window.BAT_TOKEN = <?= token ?>;</script>
+<?!= include('Shared') ?>
+<style>
+  body { background: radial-gradient(circle at 20% 0%, #ffd36b 0, #ff9a1f 45%, #ff6a00 100%) fixed; color: #3a1500; min-height: 100vh; }
+  h1 { font-size: 34px; margin: 6px 0 0; letter-spacing: -1px; text-shadow: 0 3px 0 #ffde8a; }
+  h1 small { font-size: 13px; vertical-align: super; }
+  h2 { margin: 0 0 10px; font-size: 20px; }
+  .card { background: #fff8ec; box-shadow: 0 8px 0 #c94f00, 0 12px 30px rgba(90,30,0,.25); }
+  .hello { font-weight: 800; font-size: 15px; opacity: .85; }
+  .bigbtn { width: 100%; padding: 18px; border-radius: 18px; font-size: 22px; font-weight: 900; color: #fff;
+            background: linear-gradient(#ff7a00, #e85a00); box-shadow: 0 6px 0 #9b3a00; text-shadow: 0 2px 0 #9b3a00; }
+  .bigbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #9b3a00; }
+  .bigbtn:disabled { filter: grayscale(.6); opacity: .7; }
+  .btn2 { padding: 10px 14px; border-radius: 12px; font-weight: 800; background: #ffe2b8; color: #7a2c00; }
+
+  /* the tracker */
+  .track { display: flex; justify-content: space-between; position: relative; margin: 18px 4px 4px; }
+  .track::before { content: ''; position: absolute; left: 22px; right: 22px; top: 18px; height: 8px; background: #ffd9a8; border-radius: 4px; }
+  .track .fill { position: absolute; left: 22px; top: 18px; height: 8px; background: linear-gradient(90deg,#ff7a00,#2fbf3f); border-radius: 4px;
+                 transition: width 1s cubic-bezier(.3,1.3,.5,1); }
+  .dot { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #ffd9a8; display: grid; place-items: center;
+         font-size: 22px; filter: grayscale(1); opacity: .55; transition: all .4s; z-index: 1; }
+  .dot.done { background: #ffb259; filter: none; opacity: 1; }
+  .dot.now { background: #fff; box-shadow: 0 0 0 4px #ff7a00, 0 0 24px #ff9a1f; filter: none; opacity: 1; animation: pulse 1.2s infinite; }
+  .stagename { font-size: 26px; font-weight: 900; margin: 14px 0 2px; line-height: 1.1; }
+  .stageblurb { font-size: 16px; }
+  .eta { margin-top: 12px; padding: 10px 12px; background: #fff0d6; border-radius: 12px; font-weight: 700; }
+  .note { margin-top: 10px; padding: 10px 12px; border-left: 5px solid #ff7a00; background: #fff; border-radius: 6px; font-style: italic; }
+  .telemetry { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .telemetry div { background: #3a1500; color: #ffd36b; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 8px; border-radius: 10px; }
+  .telemetry b { display: block; color: #fff; font-size: 16px; }
+  .double { display: inline-block; background: #2fbf3f; color: #fff; font-weight: 900; padding: 2px 8px; border-radius: 8px; transform: rotate(-4deg); }
+  .orderno { font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: .6; }
+
+  /* rating */
+  .stars { font-size: 40px; display: flex; justify-content: center; gap: 6px; margin: 8px 0; }
+  .stars span { cursor: pointer; filter: grayscale(1); opacity: .4; transition: transform .15s; }
+  .stars span.on { filter: none; opacity: 1; transform: scale(1.12); }
+  textarea { width: 100%; border-radius: 12px; border: 2px solid #ffc27a; padding: 10px; min-height: 60px; background: #fff; }
+
+  /* squeeze game */
+  .game { display: flex; flex-direction: column; align-items: center; user-select: none; -webkit-user-select: none; }
+  .orange { font-size: 120px; line-height: 1; cursor: pointer; transition: transform .06s; padding: 6px; }
+  .orange.squish { transform: scale(1.25, .72); }
+  .glass { width: 90px; height: 120px; border: 4px solid #fff; border-top: 0; border-radius: 0 0 18px 18px; position: relative; overflow: hidden; background: rgba(255,255,255,.4); }
+  .glass .juice { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(#ffb000, #ff7a00); transition: height .1s; }
+  .gamestats { display: flex; gap: 16px; font-weight: 800; margin: 8px 0; }
+
+  /* coupons */
+  .coupons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .coupon { background: #fff; border: 3px dashed #ff9a1f; border-radius: 14px; padding: 12px; text-align: left; position: relative; }
+  .coupon b { display: block; font-size: 16px; color: #c94f00; }
+  .coupon span { font-size: 12px; opacity: .75; }
+  .coupon:disabled { opacity: .45; }
+  .stub { position: absolute; top: 6px; right: 8px; font-size: 10px; font-weight: 900; color: #ff7a00; transform: rotate(8deg); }
+  .history li { margin: 6px 0; }
+  ul { padding-left: 18px; }
+  footer { text-align: center; font-size: 12px; opacity: .7; margin-top: 24px; color: #3a1500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="center">
+    <div class="hello" id="hello">Welcome back</div>
+    <h1>🍊 JuiceTracker<small>™</small></h1>
+    <div class="tiny muted">Artisanal. Hand-squeezed. Wildly over-engineered.</div>
+  </div>
+
+  <!-- live order -->
+  <div class="card" id="orderCard">
+    <div id="idle" class="center hidden">
+      <div style="font-size:64px;animation:bob 2s infinite">🥤</div>
+      <h2>No juice in progress.</h2>
+      <p class="muted">Press the button on your Juice Signal (or this one). Hold it for a <b>double</b>.</p>
+      <button class="bigbtn" id="orderBtn">PRESS FOR JUICE</button>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <label class="tiny"><input type="checkbox" id="dbl"> Make it a double 🍊🍊</label>
+      </div>
+    </div>
+    <div id="live" class="hidden">
+      <div class="row"><div class="grow orderno" id="orderno"></div><div id="dblTag"></div></div>
+      <div class="track" id="track"><div class="fill" id="fill"></div></div>
+      <div class="stagename" id="stageName"></div>
+      <div class="stageblurb" id="stageBlurb"></div>
+      <div class="eta" id="eta"></div>
+      <div class="note hidden" id="note"></div>
+      <div class="telemetry" id="telemetry"></div>
+      <div id="rateBox" class="hidden center" style="margin-top:16px">
+        <h2>Rate your juice</h2>
+        <div class="stars" id="stars"></div>
+        <textarea id="comment" placeholder="Tasting notes, complaints, marriage proposals…"></textarea>
+        <button class="bigbtn" id="rateBtn" style="margin-top:10px">Submit review</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- game -->
+  <div class="card">
+    <h2>Squeeze the Orange 🎮</h2>
+    <p class="tiny muted" style="margin-top:-6px">Something to do while you wait. 10 seconds. Tap as fast as you can.</p>
+    <div class="game">
+      <div class="gamestats"><div>⏱ <span id="gTime">10.0</span>s</div><div>💦 <span id="gScore">0</span></div><div>🏆 <span id="gBest">0</span></div></div>
+      <div class="row" style="gap:24px">
+        <div class="orange" id="orange">🍊</div>
+        <div class="glass"><div class="juice" id="gJuice" style="height:0"></div></div>
+      </div>
+      <div id="gMsg" class="center" style="font-weight:800;min-height:24px;margin-top:6px">Tap the orange to start</div>
+    </div>
+  </div>
+
+  <!-- coupons -->
+  <div class="card">
+    <div class="row"><h2 class="grow">Backrub Coupon Book 💆</h2><div class="tiny" id="couponsLeft"></div></div>
+    <div id="couponActive" class="note hidden"></div>
+    <div class="coupons" id="coupons"></div>
+    <div class="tiny muted" style="margin-top:8px">Non-transferable. No cash value. Valid forever, probably.</div>
+  </div>
+
+  <!-- history -->
+  <div class="card">
+    <h2>The Juice Ledger 📜</h2>
+    <div id="stats" class="tiny"></div>
+    <ul class="history" id="history"></ul>
+  </div>
+
+  <footer>JuiceTracker™ is not affiliated with any pizza company. Live updates every few seconds.</footer>
+</div>
+
+<script>
+  let V = null, myStars = 5;
+  const ETAS = [
+    'ETA: as soon as humanly possible',
+    'ETA: 6–8 minutes (orange-dependent)',
+    'ETA: 4 minutes. Forearms are burning.',
+    'ETA: 3 minutes. The ice is thinking.',
+    'ETA: 2 minutes. Sip test in progress.',
+    'ETA: any second. Listen for footsteps.',
+    'Arrived. Drink it before it gets warm, you animal.',
+  ];
+
+  function render(v) {
+    V = v;
+    $('#hello').textContent = 'Welcome back, ' + v.name + ' ✨';
+    const live = v.stage >= 0;
+    $('#idle').classList.toggle('hidden', live);
+    $('#live').classList.toggle('hidden', !live);
+    if (live) renderLive(v);
+
+    // coupons
+    $('#couponsLeft').textContent = v.coupons.left + ' left';
+    const act = v.coupons.active;
+    $('#couponActive').classList.toggle('hidden', !act);
+    if (act) {
+      const msg = { requested: 'has been notified. Stand by.', accepted: 'is cracking their knuckles. 👐', } [act.status] || '';
+      $('#couponActive').innerHTML = '<b>' + esc(act.title) + '</b> redeemed ' + ago(act.at) + '. ' + esc(v.karloName) + ' ' + msg;
+    }
+    $('#coupons').innerHTML = v.couponTypes.map(c =>
+      `<button class="coupon" data-k="${c.key}" ${act || v.coupons.left <= 0 ? 'disabled' : ''}>
+         <div class="stub">REDEEM</div><b>${esc(c.title)}</b><span>${esc(c.fine)}</span></button>`).join('');
+
+    // history
+    $('#stats').innerHTML = v.totalOrders
+      ? `<b>${v.totalOrders}</b> juices served · average rating <b>${v.avgStars.toFixed(1)}</b> 🍊 · squeeze record <b>${v.squeezeBest}</b>`
+      : 'No juice history yet. History is about to be made.';
+    $('#history').innerHTML = v.history.map(h =>
+      `<li>${dateStr(h.at)} · ${'🍊'.repeat(h.stars)}${h.double ? ' <span class="double">DOUBLE</span>' : ''}
+       ${h.mins ? '<span class="tiny muted"> · ' + h.mins + ' min</span>' : ''}${h.comment ? '<br><i class="tiny">"' + esc(h.comment) + '"</i>' : ''}</li>`).join('');
+    $('#gBest').textContent = Math.max(v.squeezeBest, bestLocal());
+  }
+
+  function renderLive(v) {
+    const S = v.stages, i = v.stage;
+    $('#orderno').textContent = 'ORDER #' + String(v.orderId).padStart(4, '0') + ' · placed ' + ago(v.orderedAt);
+    $('#dblTag').innerHTML = v.double ? '<span class="double">DOUBLE 🍊🍊</span>' : '';
+    const track = $('#track');
+    track.querySelectorAll('.dot').forEach(d => d.remove());
+    S.forEach((s, k) => {
+      const d = document.createElement('div');
+      d.className = 'dot' + (k < i ? ' done' : k === i ? ' now' : '');
+      d.textContent = s.icon; d.title = s.title;
+      track.appendChild(d);
+    });
+    $('#fill').style.width = `calc((100% - 44px) * ${i / (S.length - 1)})`;
+    $('#stageName').textContent = S[i].title;
+    $('#stageBlurb').textContent = S[i].blurb;
+    $('#eta').textContent = ETAS[i] || '';
+    $('#note').classList.toggle('hidden', !v.karloNote);
+    $('#note').textContent = v.karloNote ? '“' + v.karloNote + '” — ' + v.karloName : '';
+    $('#telemetry').innerHTML = telemetry(i, v.orderId).map(t => `<div>${t[0]}<b>${t[1]}</b></div>`).join('');
+    const done = i === S.length - 1;
+    $('#rateBox').classList.toggle('hidden', !done);
+    if (done && !renderLive.cele) { renderLive.cele = v.orderId; confetti(['🍊', '🥤', '✨', '🧡'], 50); }
+    if (!done) renderLive.cele = 0;
+  }
+
+  // Ridiculous fake live data, stable within a stage so it doesn't flicker.
+  function telemetry(i, seed) {
+    const r = n => { const x = Math.sin(seed * 99 + i * 7 + n) * 10000; return x - Math.floor(x); };
+    return [
+      ['SQUEEZE PRESSURE', i < 2 ? 'idle' : Math.round(3000 + r(1) * 6000) + ' PSI'],
+      ['PULP DENSITY', Math.round(20 + r(2) * 60) + '%'],
+      ['VITAMIN C', i < 1 ? 'loading…' : 'immense'],
+      ['KARLO MORALE', ['high', 'very high', 'astronomical', 'unhinged', 'serene', 'proud', 'triumphant'][i] || 'high'],
+    ];
+  }
+
+  // ---- actions ----
+  $('#orderBtn').onclick = e => busy(e.target, call('order', { double: $('#dbl').checked })).then(v => {
+    render(v); toast('📟 Juice requested! The juicer has been alerted.'); confetti(['🍊'], 20);
+  });
+  $('#stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<span data-n="${n}">🍊</span>`).join('');
+  function paintStars() { document.querySelectorAll('#stars span').forEach(s => s.classList.toggle('on', +s.dataset.n <= myStars)); }
+  $('#stars').onclick = e => { if (e.target.dataset.n) { myStars = +e.target.dataset.n; paintStars(); } };
+  paintStars();
+  $('#rateBtn').onclick = e => busy(e.target, call('rate', { stars: myStars, comment: $('#comment').value })).then(v => {
+    $('#comment').value = ''; render(v);
+    toast(myStars >= 4 ? '⭐ Review received. The juicer is blushing.' : '📝 Feedback received. The juicer will reflect deeply.');
+  });
+  $('#coupons').onclick = e => {
+    const b = e.target.closest('.coupon'); if (!b || b.disabled) return;
+    busy(b, call('coupon', { type: b.dataset.k })).then(v => { render(v); toast('💆 Coupon redeemed! Help is on the way.'); confetti(['💆', '✨', '🧡'], 25); });
+  };
+
+  // ---- Squeeze the Orange ----
+  const G = { on: false, score: 0, end: 0 };
+  const bestLocal = () => +(localStorage.getItem('squeezeBest') || 0);
+  $('#orange').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!G.on) {
+      if (Date.now() < (G.cooldown || 0)) return;
+      G.on = true; G.score = 0; G.end = Date.now() + 10000; $('#gMsg').textContent = 'SQUEEZE!!!'; tick();
+    }
+    G.score++;
+    $('#gScore').textContent = G.score;
+    $('#gJuice').style.height = Math.min(100, G.score / 1.2) + '%';
+    const o = $('#orange'); o.classList.add('squish'); setTimeout(() => o.classList.remove('squish'), 60);
+    if (navigator.vibrate) navigator.vibrate(8);
+  });
+  function tick() {
+    const left = Math.max(0, G.end - Date.now());
+    $('#gTime').textContent = (left / 1000).toFixed(1);
+    if (left > 0) return requestAnimationFrame(tick);
+    G.on = false; G.cooldown = Date.now() + 1200;
+    const best = Math.max(bestLocal(), V ? V.squeezeBest : 0);
+    const lines = [[0, 'Was that… a gentle massage?'], [30, 'Respectable. A light pulp.'], [60, 'Strong squeezing. Juicer-level.'],
+                   [90, 'ELITE FOREARMS. Scouts are watching.'], [120, 'You are the juice now.']];
+    let msg = lines.filter(l => G.score >= l[0]).pop()[1];
+    if (G.score > best) { msg = '🏆 NEW RECORD! ' + msg; localStorage.setItem('squeezeBest', G.score); confetti(['💦', '🍊'], 30); call('squeeze', { score: G.score }).then(render).catch(() => {}); }
+    $('#gMsg').textContent = G.score + ' squeezes. ' + msg;
+    $('#gBest').textContent = Math.max(best, G.score);
+  }
+
+  startPolling(() => call('view').then(render).catch(e => console.warn(e)), 8000);
+</script>
+</body>
+</html>

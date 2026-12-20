@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<script>window.BAT_TOKEN = <?= token ?>;</script>
+<?!= include('Shared') ?>
+<style>
+  body { background: #1d1440; background-image: radial-gradient(circle at 80% -10%, #6c3cff 0, transparent 50%),
+         radial-gradient(circle at 0% 100%, #00b3a4 0, transparent 45%); background-attachment: fixed; color: #f4efff; min-height: 100vh; }
+  h1 { font-size: 32px; margin: 4px 0 0; letter-spacing: -1px; }
+  h2 { margin: 0 0 10px; font-size: 20px; }
+  .card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(6px); }
+  .hello { font-weight: 800; font-size: 15px; opacity: .85; }
+  .bigbtn { width: 100%; padding: 18px; border-radius: 18px; font-size: 21px; font-weight: 900; color: #1d1440;
+            background: linear-gradient(#ffe066, #ffb703); box-shadow: 0 6px 0 #b07800; }
+  .bigbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b07800; }
+  .bigbtn:disabled { opacity: .6; }
+  .btn2 { padding: 12px 16px; border-radius: 14px; font-weight: 800; background: rgba(255,255,255,.15); color: #fff; }
+  .btnyes { background: #2fd17a; color: #062b16; }
+  .status { text-align: center; padding: 8px 0; }
+  .status .icon { font-size: 70px; line-height: 1.1; }
+  .status .title { font-size: 26px; font-weight: 900; margin-top: 6px; }
+  .status .sub { opacity: .85; margin-top: 4px; }
+  .radar { width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; position: relative;
+           background: radial-gradient(circle, rgba(255,183,3,.35) 0 30%, transparent 31%), repeating-radial-gradient(circle, transparent 0 18px, rgba(255,224,102,.25) 19px 20px); }
+  .radar::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+                  background: conic-gradient(rgba(255,224,102,.7), transparent 25%); animation: spin 1.6s linear infinite; }
+  .radar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 44px; z-index: 1; }
+  .proposal { margin-top: 12px; background: rgba(108,60,255,.35); border-radius: 16px; padding: 14px; }
+  .when { font-size: 24px; font-weight: 900; }
+  .note { margin-top: 10px; padding: 10px 12px; border-left: 5px solid #ffe066; background: rgba(0,0,0,.2); border-radius: 6px; font-style: italic; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .stat b { display: block; font-size: 30px; font-weight: 900; }
+  .stat > span { font-size: 12px; opacity: .75; }
+  .flame { animation: wiggle 1.2s infinite; display: inline-block; }
+  .badges { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .badge { background: rgba(0,0,0,.2); border-radius: 14px; padding: 10px; display: flex; gap: 10px; align-items: center; }
+  .badge .bi { font-size: 28px; }
+  .badge.locked { opacity: .35; filter: grayscale(1); }
+  .badge b { font-size: 13px; display: block; }
+  .badge small { opacity: .75; }
+  .hof li { margin: 8px 0; }
+  ul { padding-left: 18px; }
+  .chip { display: inline-block; font-size: 11px; background: rgba(255,255,255,.14); padding: 2px 7px; border-radius: 8px; margin: 2px 2px 0 0; }
+
+  /* daily slide puzzle */
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: min(300px, 80vw); aspect-ratio: 1; margin: 8px auto;
+           background: rgba(0,0,0,.3); padding: 4px; border-radius: 14px; touch-action: manipulation; }
+  .tile { border-radius: 8px; background-size: 300% 300%; transition: transform .12s; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  .tile.blank { background: none !important; box-shadow: none; cursor: default; }
+  .tile:active:not(.blank) { transform: scale(.95); }
+  .board.solved .tile { box-shadow: none; }
+  .board.solved .blank { background: inherit; }
+  footer { text-align: center; font-size: 12px; opacity: .6; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="center">
+    <div class="hello" id="hello">Welcome back</div>
+    <h1>🧩 Puzzle Summons</h1>
+    <div class="tiny muted">Official Summoning Authority for Puzzle-Related Emergencies</div>
+  </div>
+
+  <div class="card"><div id="status"></div></div>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b><span class="flame">🔥</span><span id="streak">0</span></b><span>week streak</span></div>
+      <div class="stat"><b id="sessions">0</b><span>puzzles conquered</span></div>
+      <div class="stat"><b id="pieces">0</b><span>pieces placed</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Daily Mini Puzzle 🧠</h2>
+    <div class="tiny muted" style="margin-top:-6px">A new picture every day. Tap a tile next to the gap to slide it.</div>
+    <div class="board" id="board"></div>
+    <div class="center" style="font-weight:800" id="dailyMsg"></div>
+    <div class="center tiny muted" id="dailyStats"></div>
+    <div class="center" style="margin-top:8px"><button class="btn2" id="shuffleBtn">Restart today's puzzle</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Badges 🏅</h2>
+    <div class="badges" id="badges"></div>
+  </div>
+
+  <div class="card">
+    <h2>Hall of Fame 🏛️</h2>
+    <ul class="hof" id="hof"></ul>
+  </div>
+
+  <footer>Summons are legally binding*. *Not legally binding.</footer>
+</div>
+
+<script>
+  let V = null, lastStatus = null;
+
+  function render(v) {
+    V = v;
+    $('#hello').textContent = 'Welcome back, ' + v.name + ' ✨';
+    const K = esc(v.karloName);
+    let h = '';
+    if (v.celebrating) {
+      h = `<div class="status"><div class="icon" style="animation:bob 1.5s infinite">🏆</div><div class="title">PUZZLE CONQUERED</div>
+           <div class="sub">Another one for the Hall of Fame. Your Summoner light is partying.</div></div>`;
+    } else if (v.status === 'idle') {
+      h = `<div class="status"><div class="icon">🦇</div><div class="title">The Puzzler awaits.</div>
+           <div class="sub">Press your Summoner to call ${K} over. Hold it for a <b>Puzzle Emergency</b>.</div></div>
+           <button class="bigbtn" id="summonBtn" style="margin-top:12px">SUMMON THE PUZZLER</button>`;
+    } else if (v.status === 'pending') {
+      h = `<div class="status"><div class="radar"><span>${v.urgent ? '🚨' : '🧩'}</span></div>
+           <div class="title">${v.urgent ? 'PUZZLE EMERGENCY DECLARED' : 'Summons transmitted'}</div>
+           <div class="sub">${K} has been alerted ${ago(v.requestedAt)}. Awaiting response from the Puzzler.</div>
+           ${v.spamCount ? `<div class="tiny muted" style="margin-top:6px">Additional summons sent: ${v.spamCount}. Subtle.</div>` : ''}</div>`;
+    } else if (v.status === 'accepted') {
+      h = `<div class="status"><div class="icon" style="animation:pulse 1s infinite">✅</div><div class="title">SUMMONS ACCEPTED</div>
+           <div class="sub">${K} is preparing. Clear the table. Locate the snacks.</div></div>`;
+    } else if (v.status === 'onway') {
+      h = `<div class="status"><div class="icon" style="animation:bob 1s infinite">🏃</div><div class="title">The Puzzler is en route</div>
+           <div class="sub">Begin sorting edge pieces immediately.</div></div>`;
+    } else if (v.status === 'proposed') {
+      h = `<div class="status"><div class="icon">⏰</div><div class="title">A counteroffer!</div>
+           <div class="sub">${K} can't come right now, but proposes:</div></div>
+           <div class="proposal center"><div class="when">${esc(v.proposal.when)}</div>
+           ${v.proposal.note ? `<div class="tiny" style="margin-top:4px">${esc(v.proposal.note)}</div>` : ''}
+           <div class="row" style="margin-top:12px;justify-content:center">
+             <button class="btn2 btnyes" id="yesBtn">Deal 🤝</button><button class="btn2" id="noBtn">Unacceptable 😤</button></div>
+           <div id="counter" class="hidden" style="margin-top:10px"><input id="counterTxt" value="Sooner. Much sooner." style="width:100%;padding:10px;border-radius:10px;border:0">
+           <button class="btn2" id="counterBtn" style="margin-top:8px;width:100%">Send counter-counteroffer</button></div></div>`;
+    } else if (v.status === 'scheduled') {
+      h = `<div class="status"><div class="icon">🗓️</div><div class="title">It's a puzzle date</div>
+           <div class="sub"><b>${esc(v.proposal ? v.proposal.when : 'soon')}</b>. Mark your calendar. Hide the cat.</div></div>`;
+    }
+    if (v.karloNote && !v.celebrating && v.status !== 'idle') h += `<div class="note">“${esc(v.karloNote)}” — ${K}</div>`;
+    $('#status').innerHTML = h;
+    if (lastStatus && lastStatus !== v.status && (v.status === 'accepted' || v.status === 'onway')) confetti(['🧩', '✨', '🎉'], 40);
+    if (v.celebrating && lastStatus !== 'celebrating') confetti(['🧩', '🏆', '🎉', '✨'], 60);
+    lastStatus = v.celebrating ? 'celebrating' : v.status;
+
+    $('#streak').textContent = v.streak;
+    $('#sessions').textContent = v.totalSessions;
+    $('#pieces').textContent = v.totalPieces.toLocaleString();
+    $('#badges').innerHTML = v.badges.map(b => {
+      const n = v.badgeCounts[b.key] || 0;
+      return `<div class="badge ${n ? '' : 'locked'}"><div class="bi">${b.icon}</div><div><b>${esc(b.title)}</b><small>${n ? '×' + n : 'locked'}</small></div></div>`;
+    }).join('');
+    const byKey = {}; v.badges.forEach(b => byKey[b.key] = b);
+    $('#hof').innerHTML = v.sessions.length ? v.sessions.map(s =>
+      `<li><b>${esc(s.name)}</b>${s.pieces ? ' · ' + s.pieces + ' pcs' : ''} <span class="tiny muted">${dateStr(s.at)}</span>
+       ${s.note ? `<div class="tiny"><i>${esc(s.note)}</i></div>` : ''}
+       <div>${s.badges.map(k => byKey[k] ? `<span class="chip">${byKey[k].icon} ${esc(byKey[k].title)}</span>` : '').join('')}</div></li>`).join('')
+      : '<li class="muted">Empty. For now. Legends are made one edge piece at a time.</li>';
+    renderDailyStats();
+  }
+
+  document.addEventListener('click', e => {
+    if (e.target.id === 'summonBtn') busy(e.target, call('order', { double: false })).then(v => { render(v); toast('📡 Summons sent!'); });
+    if (e.target.id === 'yesBtn') busy(e.target, call('acceptProposal')).then(v => { render(v); toast('🤝 Deal. It\'s a date.'); confetti(['📅', '🧩'], 25); });
+    if (e.target.id === 'noBtn') { $('#counter').classList.remove('hidden'); polling.pause = true; }
+    if (e.target.id === 'counterBtn') busy(e.target, call('declineProposal', { note: $('#counterTxt').value }))
+      .then(v => { polling.pause = false; render(v); toast('😤 Counter-counteroffer sent.'); });
+  });
+
+  // ---------------- daily slide puzzle ----------------
+  const today = new Date().toLocaleDateString('en-CA');   // YYYY-MM-DD, local time
+  const seed = [...today].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const rnd = (() => { let s = seed; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; })();
+  const PICS = ['🦇', '🧩', '🦊', '🐙', '🌵', '🍕', '🐳', '🌻', '🚀', '🎄', '🦉', '🍩', '🐢', '🌈', '🍊', '🐧'];
+  const pic = PICS[seed % PICS.length], hue = seed % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="hsl(${hue},85%,65%)"/><stop offset="1" stop-color="hsl(${(hue + 120) % 360},85%,45%)"/></linearGradient></defs>
+    <rect width="300" height="300" fill="url(#g)"/><circle cx="60" cy="60" r="30" fill="rgba(255,255,255,.35)"/>
+    <circle cx="250" cy="240" r="50" fill="rgba(255,255,255,.18)"/><text x="150" y="190" font-size="170" text-anchor="middle">${pic}</text>
+    <text x="150" y="285" font-size="20" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">${today}</text></svg>`;
+  const IMG = "url('data:image/svg+xml;utf8," + encodeURIComponent(svg) + "')";   // single quotes: it goes inside style="…" 
+  let P = null;
+
+  function newBoard() {
+    const b = [0, 1, 2, 3, 4, 5, 6, 7, 8];   // 8 = gap; shuffle with legal moves so it's always solvable
+    let gap = 8, prev = -1;
+    const r2 = (() => { let s = seed; return () => (s = (s * 1103515245 + 12345) >>> 0) / 4294967296; })();
+    for (let k = 0; k < 120; k++) {
+      const n = nbrs(gap).filter(x => x !== prev);
+      const pick = n[Math.floor(r2() * n.length)];
+      [b[gap], b[pick]] = [b[pick], b[gap]]; prev = gap; gap = pick;
+    }
+    if (b.every((x, i) => x === i)) return newBoard();
+    P = { b, moves: 0, start: 0, done: false };
+    drawBoard();
+  }
+  function nbrs(i) { const r = Math.floor(i / 3), c = i % 3, o = [];
+    if (r > 0) o.push(i - 3); if (r < 2) o.push(i + 3); if (c > 0) o.push(i - 1); if (c < 2) o.push(i + 1); return o; }
+  function drawBoard() {
+    const el = $('#board');
+    el.classList.toggle('solved', P.done);
+    el.innerHTML = P.b.map((t, i) => {
+      const x = (t % 3) * 50, y = Math.floor(t / 3) * 50;
+      return `<div class="tile ${t === 8 && !P.done ? 'blank' : ''}" data-i="${i}" style="background-image:${IMG};background-position:${x}% ${y}%"></div>`;
+    }).join('');
+    $('#dailyMsg').textContent = P.done ? `Solved in ${P.secs}s and ${P.moves} moves! 🎉` : P.moves ? `${P.moves} moves` : 'Today: ' + pic;
+  }
+  $('#board').addEventListener('click', e => {
+    const t = e.target.closest('.tile'); if (!t || P.done) return;
+    const i = +t.dataset.i, gap = P.b.indexOf(8);
+    if (!nbrs(gap).includes(i)) return;
+    if (!P.start) P.start = Date.now();
+    [P.b[gap], P.b[i]] = [P.b[i], P.b[gap]]; P.moves++;
+    if (P.b.every((x, k) => x === k)) {
+      P.done = true; P.secs = Math.max(1, Math.round((Date.now() - P.start) / 1000));
+      confetti([pic, '✨', '🧩'], 40);
+      call('daily', { day: today, secs: P.secs, moves: P.moves }).then(render).catch(() => {});
+    }
+    drawBoard();
+  });
+  $('#shuffleBtn').onclick = newBoard;
+  function renderDailyStats() {
+    if (!V) return;
+    const d = V.daily || {}, mine = d[today];
+    let streak = 0; const dt = new Date();
+    if (!d[dt.toLocaleDateString('en-CA')]) dt.setDate(dt.getDate() - 1);
+    while (d[dt.toLocaleDateString('en-CA')]) { streak++; dt.setDate(dt.getDate() - 1); }
+    $('#dailyStats').textContent = (mine ? `Today's best: ${mine.secs}s / ${mine.moves} moves. ` : '') +
+      (streak ? `Daily streak: ${streak} day${streak > 1 ? 's' : ''} 🔥` : 'Solve today to start a daily streak.');
+  }
+  newBoard();
+
+  const polling = { pause: false };   // don't redraw while they're typing a counteroffer
+  startPolling(() => { if (!polling.pause) call('view').then(render).catch(e => console.warn(e)); }, 8000);
+</script>
+</body>
+</html>
