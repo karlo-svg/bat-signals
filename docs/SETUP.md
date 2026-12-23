@@ -48,7 +48,7 @@ About 30 minutes the first time. You need: a Google account, Chrome on a compute
 
 - **Juice box:** press the button → the light sparkles amber and the juice inbox gets "The juice bar is open". Play for a glass → you get "Juice request" with **Juice in progress** / **Missing ingredients** buttons. Light: solid amber → breathing amber → green when delivered.
 - **Puzzle box:** press → amber light, and the puzzle inbox gets "Your first case is ready". Day 1 is a guided warm-up, then the real case. Light: breathing blue while waiting, breathing green when solved, rainbow after a week.
-- Long press (over a second) on either box is a "louder" press. Holding 12 seconds wipes the box's Wi-Fi so it can be set up again.
+- A long press counts the same as a short one. Holding the button 12 seconds wipes the box's Wi-Fi so it can be set up again (the light blinks blue after 5 seconds as a warning).
 
 ## Before you hand them over
 
