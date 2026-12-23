@@ -24,7 +24,7 @@ permissions:
 
 env:
   FQBN: esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,CDCOnBoot=default
-  ESP32_CORE: ""          # e.g. "@3.3.0" to pin the board package version
+  ESP32_CORE: "@4.0.0"    # pinned: the version v1 was built and checked with
 
 jobs:
   build:

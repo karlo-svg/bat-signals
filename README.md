@@ -15,7 +15,7 @@ A small white box sits at a friend's home with one button and one status light. 
 | **For** | Two friends, as Christmas 2026 gifts. The pattern works for any "press to request, watch it progress" loop. |
 | **What it does** | Button press → Apps Script relay → email to Karlo. Karlo moves the status forward from a phone page; the friend's light (amber → pulsing green) and web portal update within seconds. Boards update their own firmware over the internet from this repo's releases, with automatic rollback. |
 | **Built with** | ESP32-S3 (Arduino, WiFiManager, HTTPS OTA with rollback), Google Apps Script (HtmlService, Properties, Cache, MailApp), plain HTML/CSS/JS portals, GitHub Actions for firmware builds. |
-| **Status** | Prototype, December 2026. Portals and relay tested in a local preview; firmware compiled in CI. |
+| **Status** | Prototype, December 2026. Portals and relay tested in a local preview; firmware compiles in CI (esp32 core 4.0.0, 1.24 MB of the 3 MB app partition). |
 | **Shareable publicly** | Yes. No names, emails, links or keys are in the repo: they live in the Apps Script project's properties and are set from the control page. MIT licensed. |
 
 ## How it works
@@ -73,7 +73,7 @@ Later code changes: **Deploy → Manage deployments → edit → Version: New ve
 
 The first upload must be over USB; every later update comes over the internet.
 
-**Option A, Arduino IDE.** Install *esp32 by Espressif* (v3.x) and the *WiFiManager* library by tzapu. Pick **ESP32S3 Dev Module**, then **Flash Size 16MB**, **Partition Scheme "16M Flash (3MB APP/9.9MB FATFS)"**, **PSRAM "OPI PSRAM"**. Open `firmware/batsignal/batsignal.ino` and upload through the **UART/COM** USB-C port.
+**Option A, Arduino IDE.** Install *esp32 by Espressif* (version 4.0.0, the one CI builds with) and the *WiFiManager* library by tzapu. Pick **ESP32S3 Dev Module**, then **Flash Size 16MB**, **Partition Scheme "16M Flash (3MB APP/9.9MB FATFS)"**, **PSRAM "OPI PSRAM"**. Open `firmware/batsignal/batsignal.ino` and upload through the **UART/COM** USB-C port.
 
 > The partition scheme matters: it's set by the first USB upload, and every future over-the-air update has to fit it.
 

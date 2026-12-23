@@ -20,7 +20,7 @@
   reach the relay within 5 minutes of starting or it rolls back to the old one,
   and the old one then skips that version.
 
-  Arduino IDE: "esp32 by Espressif" v3.x and "WiFiManager" by tzapu.
+  Arduino IDE: "esp32 by Espressif" 4.0.0 and "WiFiManager" by tzapu.
   Board: ESP32S3 Dev Module, Flash Size 16MB, Partition Scheme
   "16M Flash (3MB APP/9.9MB FATFS)", PSRAM "OPI PSRAM". Upload over the UART port.
 */
