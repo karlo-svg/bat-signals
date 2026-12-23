@@ -77,7 +77,7 @@ The first upload must be over USB; every later update comes over the internet.
 
 > The partition scheme matters: it's set by the first USB upload, and every future over-the-air update has to fit it.
 
-**Option B, no Arduino.** Download `batsignal-first-flash.bin` from the latest release and write it at address `0x0` with [ESP Web Flasher](https://espressif.github.io/esptool-js/) in Chrome.
+**Option B, no Arduino.** Download `batsignal-first-flash.bin` from the latest release (or from the *batsignal-v1* artifact of the newest **Actions → firmware** run) and write it at address `0x0` with [ESP Web Flasher](https://espressif.github.io/esptool-js/) in Chrome.
 
 ### 3. Wi-Fi at the recipient's home
 
@@ -92,7 +92,7 @@ The spare board: give it either board link (presses will act like that gift, whi
 
 1. Change the code and **raise `FW_VERSION`** in `batsignal.ino`.
 2. Test on the spare board: in GitHub, **Actions → firmware → Run workflow** (with *publish to test* ticked). Then power-cycle the spare board; it checks 2 minutes after boot. (The *Firmware* buttons on the control page also work: each board only ever looks at its own channel, so asking the real boxes to check is harmless.)
-3. Happy with it? Push a tag, e.g. `git tag v2 && git push --tags`. Both gift boxes install it within a day.
+3. Happy with it? On GitHub, **Releases → Draft a new release**, create a tag such as `v2`, and publish. The workflow builds it and attaches the files; both gift boxes install it within a day. (Mark it as the latest release, not a pre-release.)
 
 Safety nets: the download only comes from this repo's GitHub releases, over HTTPS with certificate checks and an MD5 check. A new version must reach the relay within 5 minutes of starting, or the board rolls back to the previous version and skips that version from then on. A crash at boot also triggers the rollback.
 

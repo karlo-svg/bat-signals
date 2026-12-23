@@ -1,6 +1,7 @@
 # Builds the board firmware on every push, and publishes it as an update.
 #
-#  - Push a tag like v2      → a normal release. Every board picks it up within a day.
+#  - Publish a GitHub release (Releases → Draft a new release, tag e.g. v2)
+#    → this builds it and attaches the files. Every board picks it up within a day.
 #  - Run this workflow by hand with "publish to test" → overwrites the "test"
 #    pre-release, which only the spare board (update channel "test") follows.
 #
@@ -10,8 +11,9 @@ name: firmware
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths: ['firmware/**', '.github/workflows/firmware.yml']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       publish_test:
@@ -31,6 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
 
       - uses: arduino/setup-arduino-cli@v2
 
@@ -67,12 +71,12 @@ jobs:
           name: batsignal-v${{ env.FW_VERSION }}
           path: dist/
 
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach files to the release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Bat Signal firmware $GITHUB_REF_NAME (FW_VERSION $FW_VERSION)" --notes "Boards on the stable channel install this within a day."
+          gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
 
       - name: Publish to test channel
         if: github.event_name == 'workflow_dispatch' && inputs.publish_test
