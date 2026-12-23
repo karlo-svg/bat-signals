@@ -55,7 +55,7 @@
         if (o) moves.push(['Delivered', 'deliver']);
       }
       more = `<h2>Ledger</h2><ul>${s.ledger.slice(-8).reverse().map(e => `<li>No. ${e.no} ${esc(e.name)} ${e.signed ? '✓ signed' : '(unsigned)'}</li>`).join('') || '<li class="muted">Nothing yet</li>'}</ul>
-              <h2>Inbox copies</h2><ul>${s.mail[K() ? 'karlo' : 'ben'].slice(0, 6).map(m => `<li>${esc(m.type)}${m.order ? ': ' + esc(m.order.name) : ''}</li>`).join('')}</ul>`;
+              <h2>Inbox copies</h2><ul>${s.mail[K() ? 'maker' : 'drinker'].slice(0, 6).map(m => `<li>${esc(m.type)}${m.order ? ': ' + esc(m.order.name) : ''}</li>`).join('')}</ul>`;
     } else {
       now = s.ready ? '<div class="big">🌈 Reward ready</div>'
           : s.today ? `<div class="big">✅ Today's case is solved</div><div>Score ${s.today.total}. A fresh one unlocks tomorrow.</div>`

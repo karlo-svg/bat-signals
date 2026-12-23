@@ -19,6 +19,9 @@ const out = (content, mime) => ({ content, mime,
   setMimeType(m) { this.mime = m; return this; }, setTitle() { return this; }, addMetaTag() { return this; },
   setFaviconUrl() { return this; }, getContent() { return this.content; } });
 
+// Stand-in for google.script.run, so pages built for Apps Script work here (calls go to POST /api).
+const RUN_SHIM = `<script>if(!window.google)window.google={script:{get run(){let ok=()=>{},no=()=>{};const r={withSuccessHandler(f){ok=f;return r},withFailureHandler(f){no=f;return r},api(token,action,args){fetch('/api',{method:'POST',body:JSON.stringify({token,action,args})}).then(x=>x.json()).then(j=>j.error?no(new Error(j.error)):ok(j.result),no)}};return r}}};</script>`;
+
 // Minimal HtmlService templating: <?= x ?> (escaped; JSON in <script>), <?!= x ?> (raw).
 function template(file) {
   const src = fs.readFileSync(path.join(RELAY, file + '.html'), 'utf8');
@@ -28,7 +31,7 @@ function template(file) {
       const v = vm.runInNewContext(expr, scope);
       return raw ? String(v) : JSON.stringify(v);   // our only <?= ?> uses are inside <script>
     });
-    return out(html, 'text/html');
+    return out(html.replace('<head>', '<head>' + RUN_SHIM), 'text/html');
   } };
   return t;
 }

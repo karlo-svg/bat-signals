@@ -207,7 +207,7 @@ function change_(g, fn) {
 function markMailed_(rec) {
   if (!rec.state.mail) return;
   rec.meta.mailed = rec.meta.mailed || [];
-  ['ben', 'karlo'].forEach(w => rec.state.mail[w].forEach(m => { if (rec.meta.mailed.indexOf(m.id) < 0) rec.meta.mailed.push(m.id); }));
+  ['drinker', 'maker'].forEach(w => rec.state.mail[w].forEach(m => { if (rec.meta.mailed.indexOf(m.id) < 0) rec.meta.mailed.push(m.id); }));
   rec.meta.mailed = rec.meta.mailed.slice(-120);
 }
 
@@ -249,7 +249,7 @@ function ledLine_(g, rec) {
 
 /** The button. Juice: opens the juice bar (the rules write the email). Puzzle: unlocks today's case and emails the link. */
 function press_(g, rec) {
-  const now = Date.now();
+  const now = now_();
   rec.meta.pressedAt = now;
   if (g === 'juice') { rec.state = JuiceRules.act(rec.state, 'press'); return; }
   rec.state = PuzzleRules.press(rec.state);
@@ -263,7 +263,7 @@ function press_(g, rec) {
 // the calendar moves days, and Karlo's control page starts a gift over.
 const JUICE_BEN = ['order', 'cancel', 'settle', 'bought', 'sign', 'stampAll', 'nudge', 'wish', 'unwish', 'play', 'read', 'seen'];
 const JUICE_KARLO = ['start', 'missing', 'restock', 'deliver', 'veto', 'log', 'count', 'unlog', 'fridge', 'stock', 'read', 'seen', 'press'];
-const PUZZLE_PLAYER = ['mid', 'solve', 'claim', 'redeem'];
+const PUZZLE_PLAYER = ['mid', 'warm', 'solve', 'claim', 'redeem'];
 const PUZZLE_KARLO = PUZZLE_PLAYER.concat(['press']);
 
 /** Called by the pages: api(token, action, args). */
@@ -285,7 +285,7 @@ function api(token, action, args) {
       const allowed = as === 'karlo' ? JUICE_KARLO.concat(JUICE_BEN) : JUICE_BEN;
       if (allowed.indexOf(type) < 0) throw new Error('Not allowed: ' + type);
       if (type === 'press') return press_(g, rec);
-      if ((type === 'read' || type === 'seen') && as !== 'karlo' && (args.data || {}).who !== 'ben') throw new Error('Not allowed');
+      if ((type === 'read' || type === 'seen') && as !== 'karlo' && (args.data || {}).who !== 'drinker') throw new Error('Not allowed');
       const before = rec.state.ledger.length;
       rec.state = JuiceRules.act(rec.state, type, args.data);
       if (rec.state.ledger.length > before && ['deliver', 'log', 'count', 'settle'].indexOf(type) >= 0) rec.meta.deliveredAt = Date.now();
@@ -305,6 +305,7 @@ function puzzleAct_(rec, type, d) {
     if (s.pressed && !s.today && JSON.stringify(d.g || null).length < 6000) rec.state = Object.assign({}, s, { mid: { day: s.day, g: d.g } });
     return;
   }
+  if (type === 'warm') { if (s.pressed) rec.state = PuzzleRules.warmedUp(s); return; }   // day 1's guided warm-up: scores nothing, uses no day
   if (type === 'solve') {
     if (!s.pressed) throw new Error('Press the button first.');
     if (s.today || PuzzleRules.allPlayed(s)) return;              // counts once a day, at most
@@ -362,12 +363,12 @@ function emailAction_(q, role) {
 function sendJuiceMail_(rec) {
   rec.meta.mailed = rec.meta.mailed || [];
   const s = rec.state;
-  ['karlo', 'ben'].forEach(w => {
+  ['maker', 'drinker'].forEach(w => {
     s.mail[w].slice().reverse().forEach(m => {
       if (rec.meta.mailed.indexOf(m.id) >= 0) return;
       rec.meta.mailed.push(m.id);
       const L = juiceLetter_(m);
-      if (L) mail_(w === 'ben' ? 'juice' : 'karlo', L.subject, L.body, L.buttons);
+      if (L) mail_(w === 'drinker' ? 'juice' : 'karlo', L.subject, L.body, L.buttons);
     });
   });
   rec.meta.mailed = rec.meta.mailed.slice(-120);
@@ -378,11 +379,14 @@ function juiceLetter_(m) {
   const R = JuiceRules, L = links_(), D = who_('juice'), M = getConfig_().names.karlo, o = m.order || {};
   const page = L.juice.portal, desk = L.juice.desk;
   const act = (what, extra) => `${desk}&do=${what}${extra || ''}`;
-  const recipe = o.items ? R.recipe(o).map(x => '• ' + x).join('\n') : '';
+  const recipe = o.items ? R.recipe(o).concat(o.crushed ? ['1 rubber duck'] : []).map(x => '• ' + x).join('\n') : '';
+  const w = o.wasted ? Object.keys(o.wasted).filter(id => o.wasted[id] > 0).map(id => R.amount(id, o.wasted[id])) : [];
+  const wasted = w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1];
+  const note = o.crushed ? `${D} lost to the press, so it comes with a rubber duck in it.${wasted ? ' Also wasted: ' + wasted + '.' : ''}` : (o.items ? R.warning(o.items, o.ginger) || '' : '');
   switch (m.type) {
     case 'open': return { subject: 'The juice bar is open', body: `You pressed the button. Now tell ${M} what you want by playing for it.`, buttons: [['Make my juice', page]] };
     case 'order': return { subject: `Juice request: ${o.name}`,
-      body: `${D} wants a ${o.name}. ${R.warning(o.items, o.ginger) || ''}\n\n${recipe}`,
+      body: `${D} wants a ${o.name}. ${note}\n\n${recipe}`,
       buttons: [['Juice in progress', act('start', '&no=' + o.no)], ['Missing ingredients', desk]] };
     case 'making': return { subject: `${o.name} is in progress`, body: `${M} is on it. The juicer is loud. That is how you know it's real.`, buttons: [['Track it', page]] };
     case 'missing': return { subject: `Production halted: ${R.list(o.missing || [])}`,
@@ -406,12 +410,12 @@ function juiceLetter_(m) {
 
 /** The puzzle email after a press: the same wording as the page's tester inbox (src/App.jsx). */
 function sendPuzzleLetter_(rec) {
-  const s = rec.state, P = PuzzleRules, caseNo = s.next + 1;
+  const s = rec.state, P = PuzzleRules, caseNo = Math.max(s.next, 1);   // real cases count from 1; case 0 is the warm-up
   const L = s.ready ? ['You kept a week going. Claim your reward', 'Seven days, and the square held. Something is waiting for you.', 'Claim it']
     : s.today ? [`Case ${caseNo - 1} is already closed`, `One case a day. You scored ${s.today.total} today. A fresh one unlocks tomorrow.`, 'See today\'s result']
     : P.allPlayed(s) ? ['No new case today', 'Every case so far is closed. More are being made.', 'Open the page']
     : P.tutorialDone(s) ? [`Case ${caseNo} is ready`, 'Nine words, two sets of parents, one kid who does not belong. Fresh off the press.', 'Open today\'s puzzle']
-    : ['Your first case is ready', 'It comes with a guide who walks you through it. About five minutes.', 'Open today\'s puzzle'];
+    : ['Your first case is ready', 'A guide walks you through a warm-up first, then you get the real one.', 'Open today\'s puzzle'];
   mail_('puzzle', L[0], L[1], [[L[2], links_().puzzle.portal]]);
 }
 
