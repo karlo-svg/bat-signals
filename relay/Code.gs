@@ -1,120 +1,114 @@
 /**
- * Bat Signals: the cloud half (Google Apps Script web app).
+ * Bat Signals relay, v2: the one shared record behind each gift.
  *
- * One script runs both gifts:
- *   ?d=<deviceKey>            the boards poll this (plain text: what the light shows)
- *   ?p=juice&t=<token>        JuiceTracker portal (recipient)
- *   ?p=puzzle&t=<token>       Puzzle Summons portal (recipient)
- *   ?p=admin&t=<token>        Karlo's control page (phone friendly)
+ * Juice box  → JuiceTracker (the juicer game)       rules: RulesJuice.gs  (global JuiceRules)
+ * Puzzle box → The Pun-nett Square (daily puzzle)   rules: RulesPuzzle.gs (global PuzzleRules)
  *
- * First time: run setup() once from the editor, then Deploy → New deployment →
- * Web app, Execute as: Me, Who has access: Anyone. Open the admin link that
- * setup() printed (it's also in the log of showLinks()). Everything else,
- * names, alert email and coupons, is set from the admin page. Nothing personal
- * lives in this file.
+ * The rules files are generated from the pages' own source by tools/build-rules.mjs,
+ * so the relay and the pages run the exact same rules. This file only adds what a
+ * page can't do on its own: the button, the calendar (midnight), real emails,
+ * one-tap answer links in those emails, and the light on each box.
+ *
+ * Links (all made by setup(); see showLinks()):
+ *   ?d=<deviceKey>                 a box polls this (plain text: what its light shows)
+ *   ?p=juice&t=<juice token>       juice recipient's page    ?p=puzzle&t=<puzzle token>   puzzle recipient's page
+ *   ?p=admin&t=<admin token>       Karlo's control page (also opens either page as Karlo)
+ *   ?p=juice&t=<admin>&do=start&no=7   one-tap answer from an email
+ *
+ * Nothing personal lives in this file: names, email addresses and keys are in
+ * Script Properties, set from the control page.
  */
 
 const GIFTS = ['juice', 'puzzle'];
-const ALERT_COOLDOWN_S = 60;     // button mashing = one email per minute, tops
-const LED_CACHE_S = 30;
+const ALERT_COOLDOWN_S = 60;
+const LED_CACHE_S = 20;
+const CHUNK = 8000;                 // Script Properties hold at most 9 KB per value
+const PRESS_AMBER_MS = 60 * 1000;   // puzzle light: amber for a minute after a press, then blue
+const READY_GREEN_MS = 20 * 60 * 1000;
 
-// ------------------------------------------------------------------ content
-
-const JUICE_STAGES = [
-  { key: 'received',  title: 'Order received',               blurb: 'A phone has buzzed. Destiny is in motion.', icon: '📟' },
-  { key: 'selected',  title: 'Oranges personally selected',  blurb: 'Each orange was interviewed. Only the juiciest made the cut.', icon: '🍊' },
-  { key: 'squeezing', title: 'Squeezing at 110% effort',     blurb: 'Forearms engaged. Grunting audible from the street.', icon: '💪' },
-  { key: 'ice',       title: 'Ice consulted',                blurb: 'The ice was asked for its opinion. It said "cold".', icon: '🧊' },
-  { key: 'qc',        title: 'Quality control',              blurb: 'One respectful sip. A single approving nod.', icon: '🧐' },
-  { key: 'enroute',   title: 'En route (on foot)',           blurb: 'Walking carefully. Not spilling. Mostly.', icon: '🚶' },
-  { key: 'delivered', title: 'Delivered',                    blurb: 'Your juice has arrived. Please enjoy responsibly.', icon: '🥂' },
-];
-
-const COUPON_TYPES = [
-  { key: 'shoulder', title: 'Shoulder rub',            fine: '5 minutes. Knots will be addressed.' },
-  { key: 'neck',     title: 'Neck rescue',             fine: 'For staring-at-screens related injuries.' },
-  { key: 'deluxe',   title: 'Deluxe backrub',          fine: '10 minutes. Includes listening to complaints about work.' },
-  { key: 'feet',     title: 'Foot rub (negotiable)',   fine: 'Karlo reserves the right to counteroffer.' },
-];
-
-const PUZZLE_BADGES = [
-  { key: 'edge',     title: 'Edge Piece Specialist',            icon: '🖼️' },
-  { key: 'sky',      title: 'Found the Last Sky Piece',         icon: '☁️' },
-  { key: 'under',    title: 'It Was Under The Box The Whole Time', icon: '📦' },
-  { key: 'color',    title: 'Sorted By Color (Unnecessarily)',  icon: '🌈' },
-  { key: 'accuse',   title: 'Accused The Box Of Missing Pieces', icon: '🕵️' },
-  { key: 'snacks',   title: 'Snack Coordinator',                icon: '🍪' },
-  { key: 'last',     title: 'Placed The Final Piece',           icon: '👑' },
-  { key: 'owl',      title: 'Night Owl Puzzler',                icon: '🦉' },
-];
-
-// Light looks: [pattern, r, g, b, periodMs]
+// Light looks: [pattern, r, g, b, periodMs]. Change colours here; boxes pick it up within ~20 s.
 const LOOKS = {
-  off:        ['off', 0, 0, 0, 3000],
-  amber:      ['solid', 255, 110, 0, 3000],
+  off:          ['off', 0, 0, 0, 3000],
+  amber:        ['solid', 255, 110, 0, 3000],
   amberBreathe: ['breathe', 255, 110, 0, 2600],
-  amberUrgent: ['blink', 255, 90, 0, 600],
-  greenPulse: ['pulse', 0, 255, 40, 1400],
-  greenBreathe: ['breathe', 0, 255, 40, 3200],
-  greenSolid: ['solid', 0, 255, 40, 3000],
-  blueBreathe: ['breathe', 30, 60, 255, 3600],
-  pink:       ['breathe', 255, 20, 120, 2400],
-  party:      ['rainbow', 0, 0, 0, 4000],
+  amberSparkle: ['sparkle', 255, 140, 20, 3000],
+  blueBreathe:  ['breathe', 30, 60, 255, 3600],
+  blue:         ['solid', 30, 60, 255, 3000],
+  greenPulse:   ['pulse', 0, 255, 40, 1400],
+  greenBreathe: ['breathe', 0, 255, 40, 4000],
+  party:        ['rainbow', 0, 0, 0, 4000],
 };
+
+/** What the juice box shows (colours agreed with Karlo, 23 Dec). */
+function juiceLook_(s, meta) {
+  const o = s.order;
+  if (o && o.status === 'waiting') return 'amber';           // order received, waiting on the juicer
+  if (o && o.status === 'making') return 'amberBreathe';     // being made
+  if (o && o.status === 'missing') return 'blueBreathe';     // waiting on groceries (the drinker's move)
+  if (o && o.status === 'bought') return 'blue';             // groceries bought, waiting on the juicer
+  if (meta.deliveredAt && Date.now() - meta.deliveredAt < READY_GREEN_MS) return 'greenPulse';  // juice is ready
+  if (!o && s.light === 'pressed') return 'amberSparkle';    // pressed: go play for a juice
+  return 'off';
+}
+
+/** What the puzzle box shows (colours agreed with Karlo, 23 Dec). */
+function puzzleLook_(s, meta) {
+  if (s.ready) return 'party';                                // reward ready to claim
+  if (s.today) return 'greenBreathe';                         // solved today
+  if (s.pressed) return meta.pressedAt && Date.now() - meta.pressedAt < PRESS_AMBER_MS ? 'amber' : 'blueBreathe';
+  return 'off';
+}
 
 // ------------------------------------------------------------------ setup
 
 function setup() {
-  const p = PropertiesService.getScriptProperties();
-  const keys = getKeys_();
-  if (!keys.admin) {
+  if (!getKeys_().admin) {
     const k = { admin: rand_(24) };
     GIFTS.forEach(g => { k['portal_' + g] = rand_(16); k['device_' + g] = rand_(16); });
-    p.setProperty('KEYS', JSON.stringify(k));
+    setProps_({ KEYS: JSON.stringify(k) });
   }
-  if (!p.getProperty('CONFIG')) p.setProperty('CONFIG', JSON.stringify(defaultConfig_()));
-  GIFTS.forEach(g => { if (!p.getProperty('STATE_' + g)) saveState_(g, defaultState_(g)); });
-  // Ask for mail permission now so the first press doesn't fail.
-  MailApp.getRemainingDailyQuota();
+  if (!prop_('CONFIG')) setProps_({ CONFIG: JSON.stringify(defaultConfig_()) });
+  GIFTS.forEach(g => { if (!loadRec_(g)) saveRec_(g, freshRec_(g)); });
+  MailApp.getRemainingDailyQuota();   // asks for mail permission now, not on the first press
   showLinks();
 }
 
-/** Prints every link. Re-run any time; deploy first so the URL is the /exec one. */
 function showLinks() {
   const L = links_();
-  Logger.log('Admin (bookmark on your phone): ' + L.admin);
+  Logger.log('Karlo, control page (bookmark it): ' + L.admin);
   GIFTS.forEach(g => {
-    Logger.log(g + ' portal: ' + L[g].portal);
+    Logger.log(g + ' page for ' + who_(g) + ': ' + L[g].portal);
     Logger.log(g + ' board link (paste into BatSignal-Setup): ' + L[g].device);
   });
 }
 
-/** New links for one gift (e.g. a portal link got forwarded around). */
-function rotateKeys() {
+/** New page links for both recipients (if a link was forwarded around). Board links stay. */
+function rotatePageLinks() {
   const k = getKeys_();
   GIFTS.forEach(g => { k['portal_' + g] = rand_(16); });
-  PropertiesService.getScriptProperties().setProperty('KEYS', JSON.stringify(k));
+  setProps_({ KEYS: JSON.stringify(k) });
   showLinks();
 }
 
 function defaultConfig_() {
   return {
-    karloName: 'Karlo',
-    alertEmail: '',          // blank = the Google account that runs this script
-    juice: { name: 'Juice VIP', couponsPerRefill: 6 },
-    puzzle: { name: 'Puzzle Partner' },
+    tz: 'America/Los_Angeles',
+    names: { karlo: 'Karlo', juice: 'Juice VIP', puzzle: 'Puzzler' },   // shown on pages and emails; set the real ones on the control page
+    emails: { karlo: '', juice: '', puzzle: '' },              // blank Karlo = this Google account; blank others = no email
+    juice: {}, puzzle: {},
   };
 }
 
-function defaultState_(g) {
-  if (g === 'juice') return {
-    stage: -1, orderId: 0, double: false, orderedAt: 0, stageAt: [], karloNote: '',
-    history: [], coupons: { left: 6, active: null, used: [] }, squeezeBest: 0, lastAlert: 0, spamCount: 0,
-  };
-  return {
-    status: 'idle', urgent: false, requestedAt: 0, proposal: null, karloNote: '', updatedAt: 0,
-    sessions: [], celebrateUntil: 0, daily: {}, lastAlert: 0, spamCount: 0,
-  };
+function freshRec_(g) {
+  const today = today_();
+  let state;
+  if (g === 'juice') {
+    state = JuiceRules.fresh(today);
+    state.ledger = []; state.nextNo = 1;          // the mockup's sample juices don't come with the real gift
+  } else {
+    state = PuzzleRules.fresh();
+  }
+  return { state, start: today, meta: { pids: [], mailed: [] } };
 }
 
 // ------------------------------------------------------------------ routing
@@ -124,34 +118,100 @@ function doGet(e) {
   try {
     if (q.d) return device_(q);
     const role = roleFor_(q.t);
-    if (q.p === 'admin' && role === 'admin') return page_('Admin', 'Bat Signal HQ', q.t);
+    if (!role) return note_('🦇 Nothing to see here.');
+    if (q.do) return emailAction_(q, role);
+    if (q.p === 'admin' && role === 'admin') return page_('Admin', 'Bat Signal HQ', q.t, '');
     if (GIFTS.indexOf(q.p) >= 0 && (role === q.p || role === 'admin')) {
-      return page_(q.p === 'juice' ? 'Juice' : 'Puzzle', q.p === 'juice' ? 'JuiceTracker™' : 'Puzzle Summons', q.t, q.p);
+      return page_(pageFile_(q.p), q.p === 'juice' ? 'JuiceTracker' : 'The Pun-nett Square', q.t, q.p, role === 'admin' ? 'karlo' : 'recipient');
     }
   } catch (err) {
     console.error(err);
     if (q.d) return text_('ERR ' + err.message);
+    return note_('Something went wrong: ' + err.message);
   }
-  return HtmlService.createHtmlOutput('<p style="font:20px system-ui;text-align:center;margin-top:30vh">🦇 Nothing to see here.</p>');
+  return note_('🦇 Nothing to see here.');
 }
 
-function page_(file, title, token, gift) {
+/** The finished game page if it has been added (Page_juice / Page_puzzle), otherwise the stand-in. */
+function pageFile_(g) {
+  const name = 'Page_' + g;
+  try { HtmlService.createHtmlOutputFromFile(name); return name; } catch (err) { return 'Standin'; }
+}
+
+function page_(file, title, token, gift, as) {
   const t = HtmlService.createTemplateFromFile(file);
+  // Everything the page needs on first paint, so it shows something before it calls home.
+  t.boot = JSON.stringify(gift ? bootFor_(gift, as) : { role: 'admin' }).replace(/</g, '\\u003c');
   t.token = token;
-  t.gift = gift || '';
   return t.evaluate()
     .setTitle(title)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
-    .setFaviconUrl(file === 'Puzzle' ? 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f9e9/512.png'
-                 : file === 'Juice' ? 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f34a/512.png'
-                 : 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f987/512.png');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 
-function include(name) {
-  return HtmlService.createHtmlOutputFromFile(name).getContent();
+function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
+
+// ------------------------------------------------------------------ the shared record
+
+function loadRec_(g) {
+  PROPS_ = null;                                   // always read the latest record, not this execution's copy
+  const n = Number(prop_('REC_' + g + '_n') || 0);
+  if (!n) return null;
+  let json = '';
+  for (let i = 0; i < n; i++) json += prop_('REC_' + g + '_' + i) || '';
+  return JSON.parse(json);
 }
 
-// ------------------------------------------------------------------ board endpoint
+function saveRec_(g, rec) {
+  const json = JSON.stringify(rec);
+  const parts = {};
+  let n = 0;
+  for (let i = 0; i < json.length; i += CHUNK) parts['REC_' + g + '_' + n++] = json.slice(i, i + CHUNK);
+  const old = Number(prop_('REC_' + g + '_n') || 0);
+  parts['REC_' + g + '_n'] = String(n);
+  setProps_(parts);
+  for (let i = n; i < old; i++) delProp_('REC_' + g + '_' + i);
+  CacheService.getScriptCache().remove('LED_' + g);
+}
+
+/** Loads a gift's record and rolls it forward to today (midnight in Karlo's time zone). */
+function current_(g) {
+  const rec = loadRec_(g) || freshRec_(g);
+  const want = dayIndex_(rec.start, today_());
+  let guard = 0;
+  if (g === 'juice') {
+    while (rec.state.day < want && guard++ < 400) rec.state = JuiceRules.act(rec.state, 'nextDay');
+  } else {
+    while (rec.state.day < want + 1 && guard++ < 400) rec.state = PuzzleRules.nextDay(rec.state);
+  }
+  // Letters the rules wrote overnight (e.g. "Delivered" for a juice left in progress) stay in the
+  // page's inbox but are not emailed at midnight.
+  if (guard) markMailed_(rec);
+  return { rec, rolled: guard > 0 };
+}
+
+/** Runs one change under the lock, saves, and emails the letters it produced. */
+function change_(g, fn) {
+  return withLock_(() => {
+    const cur = current_(g);
+    const rec = cur.rec;
+    const before = JSON.stringify(rec.state);
+    const res = fn(rec) || {};
+    if (JSON.stringify(rec.state) !== before || cur.rolled || res.save) {
+      if (g === 'juice') sendJuiceMail_(rec);
+      saveRec_(g, rec);
+    }
+    return rec;
+  });
+}
+
+function markMailed_(rec) {
+  if (!rec.state.mail) return;
+  rec.meta.mailed = rec.meta.mailed || [];
+  ['ben', 'karlo'].forEach(w => rec.state.mail[w].forEach(m => { if (rec.meta.mailed.indexOf(m.id) < 0) rec.meta.mailed.push(m.id); }));
+  rec.meta.mailed = rec.meta.mailed.slice(-120);
+}
+
+// ------------------------------------------------------------------ the box
 
 function device_(q) {
   const g = giftForDevice_(q.d);
@@ -160,12 +220,19 @@ function device_(q) {
   cache.put('SEEN_' + g, JSON.stringify({ at: Date.now(), fw: q.fw || '?', rssi: q.rssi || '?' }), 21600);
 
   if (q.press === 'short' || q.press === 'long') {
-    withLock_(() => press_(g, q.press === 'long', 'button'));
-    cache.remove('LED_' + g);
+    change_(g, rec => {
+      const pid = String(q.pid || '');
+      if (pid && rec.meta.pids.indexOf(pid) >= 0) return;          // a retry of a press we already have
+      if (pid) rec.meta.pids = rec.meta.pids.concat(pid).slice(-20);
+      press_(g, rec);
+      return { save: true };
+    });
   }
   let line = cache.get('LED_' + g);
   if (!line) {
-    line = ledLine_(g, loadState_(g));
+    let rec = current_(g);
+    if (rec.rolled) rec = { rec: change_(g, () => ({ save: true })) };   // first poll after midnight saves the new day
+    line = ledLine_(g, rec.rec);
     cache.put('LED_' + g, line, LED_CACHE_S);
   }
   let body = line;
@@ -173,312 +240,266 @@ function device_(q) {
   return text_(body);
 }
 
-function ledLine_(g, s) {
-  const cfg = getConfig_();
-  const ov = (cfg[g] || {}).override;
+function ledLine_(g, rec) {
+  const ov = (getConfig_()[g] || {}).override;
   if (ov && (!ov.until || ov.until > Date.now())) return 'v1 ' + [ov.pattern, ov.r, ov.g, ov.b, ov.period].join(' ');
-  const look = LOOKS[lookName_(g, s)] || LOOKS.off;
-  return 'v1 ' + look.join(' ');
+  const name = g === 'juice' ? juiceLook_(rec.state, rec.meta) : puzzleLook_(rec.state, rec.meta);
+  return 'v1 ' + (LOOKS[name] || LOOKS.off).join(' ');
 }
 
-function lookName_(g, s) {
+/** The button. Juice: opens the juice bar (the rules write the email). Puzzle: unlocks today's case and emails the link. */
+function press_(g, rec) {
   const now = Date.now();
-  if (g === 'juice') {
-    if (s.stage === 0) return 'amber';
-    if (s.stage >= 1 && s.stage <= 4) return 'amberBreathe';
-    if (s.stage === 5) return 'greenPulse';
-    if (s.stage === 6) return now - (s.stageAt[6] || 0) < 20 * 60000 ? 'greenBreathe' : 'off';
-    if (s.coupons.active && s.coupons.active.status === 'accepted') return 'pink';
-    return 'off';
-  }
-  if (s.celebrateUntil > now) return 'party';
-  if (s.status === 'pending') return s.urgent ? 'amberUrgent' : 'amber';
-  if (s.status === 'accepted' || s.status === 'onway') return 'greenPulse';
-  if (s.status === 'proposed') return 'blueBreathe';
-  if (s.status === 'scheduled') return 'greenBreathe';
-  return 'off';
+  rec.meta.pressedAt = now;
+  if (g === 'juice') { rec.state = JuiceRules.act(rec.state, 'press'); return; }
+  rec.state = PuzzleRules.press(rec.state);
+  const quiet = rec.meta.lastAlert && now - rec.meta.lastAlert < ALERT_COOLDOWN_S * 1000;
+  if (!quiet) { rec.meta.lastAlert = now; sendPuzzleLetter_(rec); }
 }
 
-// ------------------------------------------------------------------ actions
+// ------------------------------------------------------------------ what pages can do
 
-/** Called by the pages: api(token, action, args) → fresh view. */
+// Who may do what. 'nextDay', 'reset' and the mockup-only actions are never accepted from a page:
+// the calendar moves days, and Karlo's control page starts a gift over.
+const JUICE_BEN = ['order', 'cancel', 'settle', 'bought', 'sign', 'stampAll', 'nudge', 'wish', 'unwish', 'play', 'read', 'seen'];
+const JUICE_KARLO = ['start', 'missing', 'restock', 'deliver', 'veto', 'log', 'count', 'unlog', 'fridge', 'stock', 'read', 'seen', 'press'];
+const PUZZLE_PLAYER = ['mid', 'solve', 'claim', 'redeem'];
+const PUZZLE_KARLO = PUZZLE_PLAYER.concat(['press']);
+
+/** Called by the pages: api(token, action, args). */
 function api(token, action, args) {
   const role = roleFor_(token);
-  if (!role) throw new Error('This link has expired. Ask for a new one!');
+  if (!role) throw new Error('This link has expired. Ask Karlo for a new one!');
   args = args || {};
-  const gift = role === 'admin' ? args.gift : role;
-  const isAdmin = role === 'admin';
+  if (role === 'admin' && String(action).indexOf('admin') === 0) return adminApi_(action, args);
+  const g = role === 'admin' ? args.gift : role;
+  if (GIFTS.indexOf(g) < 0) throw new Error('Which gift?');
+  const as = role === 'admin' ? 'karlo' : 'recipient';
 
-  if (action !== 'view') {
-    withLock_(() => act_(gift, action, args, isAdmin));
-    GIFTS.forEach(g => CacheService.getScriptCache().remove('LED_' + g));
-  }
-  return isAdmin ? adminView_() : view_(gift);
+  if (action === 'state') return bootFor_(g, as);
+  if (action !== 'act') throw new Error('Unknown request: ' + action);
+
+  const type = String(args.type || '');
+  change_(g, rec => {
+    if (g === 'juice') {
+      const allowed = as === 'karlo' ? JUICE_KARLO.concat(JUICE_BEN) : JUICE_BEN;
+      if (allowed.indexOf(type) < 0) throw new Error('Not allowed: ' + type);
+      if (type === 'press') return press_(g, rec);
+      if ((type === 'read' || type === 'seen') && as !== 'karlo' && (args.data || {}).who !== 'ben') throw new Error('Not allowed');
+      const before = rec.state.ledger.length;
+      rec.state = JuiceRules.act(rec.state, type, args.data);
+      if (rec.state.ledger.length > before && ['deliver', 'log', 'count', 'settle'].indexOf(type) >= 0) rec.meta.deliveredAt = Date.now();
+      return;
+    }
+    const allowed = as === 'karlo' ? PUZZLE_KARLO : PUZZLE_PLAYER;
+    if (allowed.indexOf(type) < 0) throw new Error('Not allowed: ' + type);
+    puzzleAct_(rec, type, args.data || {});
+  });
+  return bootFor_(g, as);
 }
 
-function act_(g, action, a, isAdmin) {
-  const now = Date.now();
-  const cfg = getConfig_();
-  const recipient = (cfg[g] || {}).name || 'Someone';
-  const adminOnly = () => { if (!isAdmin) throw new Error('Nice try. 😏'); };
-
-  // ---------- recipient actions ----------
-  if (action === 'order') return press_(g, !!a.double, 'portal');
-
-  if (g === 'juice') {
-    const s = loadState_('juice');
-    if (action === 'rate') {
-      if (s.stage !== 6) throw new Error('Nothing to rate yet!');
-      const stars = Math.max(1, Math.min(5, Number(a.stars) || 5));
-      const comment = String(a.comment || '').slice(0, 280);
-      s.history.unshift({ id: s.orderId, at: s.orderedAt, double: s.double, stars, comment,
-                          mins: Math.round((now - s.orderedAt) / 60000) });
-      s.history = s.history.slice(0, 50);
-      s.stage = -1; s.double = false; s.karloNote = '';
-      saveState_('juice', s);
-      alert_(`🍊 ${recipient} rated the juice ${'🍊'.repeat(stars)}`, `${stars}/5 oranges.\n\n"${comment || '(no comment, just vibes)'}"`);
-      return;
-    }
-    if (action === 'coupon') {
-      const type = COUPON_TYPES.find(c => c.key === a.type);
-      if (!type) throw new Error('Unknown coupon.');
-      if (s.coupons.active) throw new Error('One rub at a time, please.');
-      if (s.coupons.left <= 0) throw new Error('Coupon book empty! Petition for a refill.');
-      s.coupons.left--;
-      s.coupons.active = { type: type.key, title: type.title, at: now, status: 'requested' };
-      saveState_('juice', s);
-      alert_(`💆 ${recipient} redeemed a coupon: ${type.title}`, `${type.fine}\n\nCoupons left: ${s.coupons.left}`);
-      return;
-    }
-    if (action === 'squeeze') {
-      const n = Math.max(0, Math.min(400, Math.floor(Number(a.score) || 0)));
-      if (n > s.squeezeBest) { s.squeezeBest = n; saveState_('juice', s); }
-      return;
-    }
-  }
-
-  if (g === 'puzzle') {
-    const s = loadState_('puzzle');
-    if (action === 'acceptProposal') {
-      if (s.status !== 'proposed') throw new Error('No proposal on the table.');
-      s.status = 'scheduled'; s.updatedAt = now;
-      saveState_('puzzle', s);
-      alert_(`🧩 ${recipient} said yes to ${s.proposal.when}`, 'It\'s a puzzle date.');
-      return;
-    }
-    if (action === 'declineProposal') {
-      if (s.status !== 'proposed') throw new Error('No proposal on the table.');
-      s.status = 'pending'; s.updatedAt = now; s.requestedAt = now;
-      saveState_('puzzle', s);
-      alert_(`🧩 ${recipient} rejected your proposed time`, `They want: ${String(a.note || 'sooner. Much sooner.').slice(0, 200)}`);
-      return;
-    }
-    if (action === 'daily') {
-      const day = String(a.day || '').slice(0, 10);
-      const secs = Math.max(1, Math.floor(Number(a.secs) || 0));
-      const moves = Math.max(1, Math.floor(Number(a.moves) || 0));
-      const prev = s.daily[day];
-      if (!prev || secs < prev.secs) s.daily[day] = { secs, moves };
-      const days = Object.keys(s.daily).sort().slice(-120);
-      const trimmed = {}; days.forEach(d => trimmed[d] = s.daily[d]); s.daily = trimmed;
-      saveState_('puzzle', s);
-      return;
-    }
-  }
-
-  // ---------- Karlo's actions ----------
-  adminOnly();
-  if (action === 'settings') {
-    const c = getConfig_();
-    c.karloName = String(a.karloName || c.karloName).slice(0, 40);
-    c.alertEmail = String(a.alertEmail || '').trim().slice(0, 200);
-    c.juice.name = String(a.juiceName || c.juice.name).slice(0, 40);
-    c.puzzle.name = String(a.puzzleName || c.puzzle.name).slice(0, 40);
-    PropertiesService.getScriptProperties().setProperty('CONFIG', JSON.stringify(c));
+function puzzleAct_(rec, type, d) {
+  const s = rec.state;
+  if (type === 'press') return press_('puzzle', rec);
+  if (type === 'mid') {                                           // today's half-played case, so a reload resumes
+    if (s.pressed && !s.today && JSON.stringify(d.g || null).length < 6000) rec.state = Object.assign({}, s, { mid: { day: s.day, g: d.g } });
     return;
   }
-  if (action === 'override') {
-    const c = getConfig_();
-    if (!a.pattern || a.pattern === 'none') delete c[g].override;
-    else c[g].override = { pattern: a.pattern, r: a.r | 0, g: a.g | 0, b: a.b | 0, period: a.period | 0 || 3000,
-                           until: a.hours ? now + a.hours * 3600000 : 0 };
-    PropertiesService.getScriptProperties().setProperty('CONFIG', JSON.stringify(c));
+  if (type === 'solve') {
+    if (!s.pressed) throw new Error('Press the button first.');
+    if (s.today || PuzzleRules.allPlayed(s)) return;              // counts once a day, at most
+    const r = d.result || {};
+    const result = { ci: s.next, total: Math.max(0, Math.min(1000, Number(r.total) || 0)) };
+    Object.keys(r).forEach(k => { if (!(k in result) && JSON.stringify(r[k]).length < 2000) result[k] = r[k]; });
+    rec.state = PuzzleRules.solveToday(s, result);
+    rec.meta.solvedAt = Date.now();
     return;
   }
-  if (action === 'otaNow') {
-    CacheService.getScriptCache().put('OTA_' + g, '1', 3600);
-    return;
+  if (type === 'claim') { if (s.ready) rec.state = Object.assign({}, s, { stage: 'reward' }); return; }
+  if (type === 'redeem') {
+    if (!s.ready) throw new Error('The week isn\'t finished yet.');
+    const choice = d.choice === 'next game' ? 'next game' : 'game day';
+    rec.state = PuzzleRules.redeem(s, choice);
+    mail_('karlo', `🎟️ ${who_('puzzle')} redeemed the week's reward: ${choice}`,
+      `${who_('puzzle')} kept a whole week of The Pun-nett Square going and chose: ${choice}.\n\nTime to make it happen.`,
+      [['Open the control page', links_().admin]]);
   }
-  if (action === 'reset') { const fresh = defaultState_(g); const old = loadState_(g);
-    // keep the scrapbook, clear the live bits
-    if (g === 'juice') { fresh.history = old.history; fresh.coupons = old.coupons; fresh.squeezeBest = old.squeezeBest; }
-    else { fresh.sessions = old.sessions; fresh.daily = old.daily; }
-    saveState_(g, fresh); return; }
-
-  if (g === 'juice') {
-    const s = loadState_('juice');
-    if (action === 'stage') {
-      const to = Math.max(-1, Math.min(JUICE_STAGES.length - 1, Number(a.to)));
-      if (to >= 0 && s.stage < 0) { s.orderId++; s.orderedAt = now; s.stageAt = []; }
-      s.stage = to;
-      if (to >= 0) s.stageAt[to] = now;
-      if (a.note !== undefined) s.karloNote = String(a.note).slice(0, 200);
-      saveState_('juice', s);
-      return;
-    }
-    if (action === 'note') { s.karloNote = String(a.note || '').slice(0, 200); saveState_('juice', s); return; }
-    if (action === 'couponStatus') {
-      if (!s.coupons.active) return;
-      if (a.status === 'done') {
-        s.coupons.used.unshift(Object.assign({}, s.coupons.active, { doneAt: now }));
-        s.coupons.used = s.coupons.used.slice(0, 40);
-        s.coupons.active = null;
-      } else s.coupons.active.status = a.status;
-      saveState_('juice', s);
-      return;
-    }
-    if (action === 'refill') { s.coupons.left += Number(a.n) || getConfig_().juice.couponsPerRefill; saveState_('juice', s); return; }
-  }
-
-  if (g === 'puzzle') {
-    const s = loadState_('puzzle');
-    if (action === 'accept') { s.status = 'accepted'; s.karloNote = String(a.note || '').slice(0, 200); s.updatedAt = now; saveState_('puzzle', s); return; }
-    if (action === 'onway')  { s.status = 'onway'; s.karloNote = String(a.note || s.karloNote || '').slice(0, 200); s.updatedAt = now; saveState_('puzzle', s); return; }
-    if (action === 'propose') {
-      s.status = 'proposed'; s.proposal = { when: String(a.when || 'soon').slice(0, 80), note: String(a.note || '').slice(0, 200) };
-      s.updatedAt = now; saveState_('puzzle', s); return;
-    }
-    if (action === 'complete') {
-      s.sessions.unshift({
-        at: now, name: String(a.name || 'Mystery puzzle').slice(0, 80), pieces: Number(a.pieces) || 0,
-        badges: [].concat(a.badges || []).filter(k => PUZZLE_BADGES.some(b => b.key === k)),
-        note: String(a.note || '').slice(0, 200),
-      });
-      s.sessions = s.sessions.slice(0, 100);
-      s.status = 'idle'; s.urgent = false; s.proposal = null; s.karloNote = '';
-      s.celebrateUntil = now + 10 * 60000; s.updatedAt = now;
-      saveState_('puzzle', s); return;
-    }
-    if (action === 'deleteSession') { s.sessions.splice(Number(a.i), 1); saveState_('puzzle', s); return; }
-  }
-  throw new Error('Unknown action: ' + action);
 }
 
-/** A button press (from the board or the portal's backup button). */
-function press_(g, isLong, via) {
-  const s = loadState_(g);
+/** What a page gets: its state, names, today's date. */
+function bootFor_(g, as) {
+  let rec = current_(g);
+  if (rec.rolled) rec = { rec: change_(g, () => ({ save: true })) };
   const cfg = getConfig_();
-  const who = (cfg[g] || {}).name || 'Someone';
-  const now = Date.now();
-  let subject, body, upgrade = false;
-
-  if (g === 'juice') {
-    if (s.stage >= 0 && s.stage < 6) {
-      // Already in progress: a long press upgrades to a double, a short press is just impatience.
-      if (isLong && !s.double) { s.double = true; upgrade = true; subject = `🍊🍊 ${who} upgraded to a DOUBLE`; }
-      else { s.spamCount++; subject = `🍊 ${who} is pressing the button again (×${s.spamCount})`; }
-      body = 'Current stage: ' + JUICE_STAGES[s.stage].title;
-    } else {
-      s.stage = 0; s.orderId++; s.orderedAt = now; s.stageAt = [now]; s.double = isLong; s.spamCount = 0; s.karloNote = '';
-      subject = isLong ? `🍊🍊 DOUBLE JUICE requested by ${who}` : `🍊 Juice requested by ${who}`;
-      body = `Order #${s.orderId}${isLong ? ' (make it a double!)' : ''} via ${via}.`;
-    }
-  } else {
-    if (s.status === 'pending') {
-      if (isLong && !s.urgent) { s.urgent = true; upgrade = true; }
-      s.spamCount++;
-      subject = `🧩 ${who} is still summoning you (×${s.spamCount})${s.urgent ? ' — EMERGENCY' : ''}`;
-    } else {
-      s.status = 'pending'; s.urgent = isLong; s.requestedAt = now; s.proposal = null; s.spamCount = 0; s.karloNote = '';
-      subject = isLong ? `🚨🧩 PUZZLE EMERGENCY from ${who}` : `🧩 ${who} summons the Puzzler`;
-    }
-    body = `Via ${via}. Accept or suggest another time from your control page.`;
-    s.updatedAt = now;
-  }
-
-  const quiet = !upgrade && now - s.lastAlert < ALERT_COOLDOWN_S * 1000;   // upgrades always get through
-  if (!quiet) s.lastAlert = now;
-  saveState_(g, s);
-  if (!quiet) alert_(subject, body);
+  return { gift: g, role: as, state: rec.rec.state, start: rec.rec.start, today: today_(), tz: cfg.tz,
+           people: { maker: cfg.names.karlo, drinker: cfg.names.juice, player: cfg.names.puzzle } };
 }
 
-// ------------------------------------------------------------------ views
+// ------------------------------------------------------------------ one-tap links in Karlo's emails
 
-function view_(g) {
-  const cfg = getConfig_();
-  const s = loadState_(g);
-  const base = { gift: g, name: cfg[g].name, karloName: cfg.karloName, now: Date.now(), look: lookName_(g, s) };
-  if (g === 'juice') {
-    return Object.assign(base, {
-      stages: JUICE_STAGES, couponTypes: COUPON_TYPES,
-      stage: s.stage, orderId: s.orderId, double: s.double, orderedAt: s.orderedAt, stageAt: s.stageAt,
-      karloNote: s.karloNote, history: s.history.slice(0, 12), totalOrders: s.history.length,
-      avgStars: s.history.length ? s.history.reduce((t, h) => t + h.stars, 0) / s.history.length : 0,
-      coupons: { left: s.coupons.left, active: s.coupons.active, usedCount: s.coupons.used.length },
-      squeezeBest: s.squeezeBest, spamCount: s.spamCount,
+function emailAction_(q, role) {
+  if (role !== 'admin' || q.p !== 'juice') return note_('That link only works from Karlo\'s email.');
+  let msg = '';
+  change_('juice', rec => {
+    const s = rec.state, o = s.order;
+    if (q.do === 'start') {
+      if (!o || String(o.no) !== String(q.no)) { msg = 'That order is already closed.'; return; }
+      if (o.status !== 'waiting') { msg = 'Already answered (' + o.status + ').'; return; }
+      rec.state = JuiceRules.act(s, 'start');
+      msg = `✅ ${who_('juice')} now knows the ${o.name} is in progress. The box is breathing amber.`;
+    } else if (q.do === 'count') {
+      const before = s.ledger.length;
+      rec.state = JuiceRules.act(s, 'count', q.id);
+      if (rec.state.ledger.length > before) { rec.meta.deliveredAt = Date.now(); msg = '📒 Counted. It\'s in the ledger.'; }
+      else msg = 'Already counted.';
+    } else msg = 'Unknown action.';
+  });
+  return note_(msg, [['Open the juice desk', links_().juice.desk]]);
+}
+
+// ------------------------------------------------------------------ emails
+
+function sendJuiceMail_(rec) {
+  rec.meta.mailed = rec.meta.mailed || [];
+  const s = rec.state;
+  ['karlo', 'ben'].forEach(w => {
+    s.mail[w].slice().reverse().forEach(m => {
+      if (rec.meta.mailed.indexOf(m.id) >= 0) return;
+      rec.meta.mailed.push(m.id);
+      const L = juiceLetter_(m);
+      if (L) mail_(w === 'ben' ? 'juice' : 'karlo', L.subject, L.body, L.buttons);
     });
+  });
+  rec.meta.mailed = rec.meta.mailed.slice(-120);
+}
+
+/** The same letters as the page's mockup inbox (src/parts.jsx), as real emails. */
+function juiceLetter_(m) {
+  const R = JuiceRules, L = links_(), D = who_('juice'), M = getConfig_().names.karlo, o = m.order || {};
+  const page = L.juice.portal, desk = L.juice.desk;
+  const act = (what, extra) => `${desk}&do=${what}${extra || ''}`;
+  const recipe = o.items ? R.recipe(o).map(x => '• ' + x).join('\n') : '';
+  switch (m.type) {
+    case 'open': return { subject: 'The juice bar is open', body: `You pressed the button. Now tell ${M} what you want by playing for it.`, buttons: [['Make my juice', page]] };
+    case 'order': return { subject: `Juice request: ${o.name}`,
+      body: `${D} wants a ${o.name}. ${R.warning(o.items, o.ginger) || ''}\n\n${recipe}`,
+      buttons: [['Juice in progress', act('start', '&no=' + o.no)], ['Missing ingredients', desk]] };
+    case 'making': return { subject: `${o.name} is in progress`, body: `${M} is on it. The juicer is loud. That is how you know it's real.`, buttons: [['Track it', page]] };
+    case 'missing': return { subject: `Production halted: ${R.list(o.missing || [])}`,
+      body: `${M} can't make your ${o.name} without ${R.list(o.missing || [])}. It's your juice, so it's your grocery order.`,
+      buttons: (o.missing || []).map(id => ['Find ' + R.nameOf(id).toLowerCase() + ' on Amazon', R.buyLink(id)]).concat([['I bought them', page]]) };
+    case 'bought': return { subject: `${D} bought the ${R.list(o.missing || [])}`, body: `When the groceries land, tap Restocked and the ${o.name} order carries on by itself.`, buttons: [['Open the juice desk', desk]] };
+    case 'delivered': return { subject: `Delivered: ${o.name}`, body: 'It\'s in your hands. Company policy says you sign for it.', buttons: [['Sign for it', page]] };
+    case 'closed': {
+      const why = { cancel: `${D} poured this one out before you answered.`, stale: `${D} says it never arrived, so the order is closed.`, new: `${D} pressed the button for a new juice, so this older order is closed.` }[m.why] || '';
+      return { subject: `Did you make the ${o.name}?`, body: `${why} If you made it anyway, count it.`, buttons: [['Count it', act('count', '&id=' + encodeURIComponent(m.id))]] };
+    }
+    case 'empty': return { subject: 'The fridge is too empty to juice', body: `${D} wants to play, but there aren't two ingredients ticked. Tick what you have, or go shopping.`, buttons: [['Check the fridge', desk]] };
+    case 'vetoed': return { subject: `${o.name} has been vetoed`, body: `${M} used this month's only veto. You can order again, and the next one can't be refused.`, buttons: [['Order something else', page]] };
+    case 'signed': {
+      const REV = ['Exquisite', 'Drank it standing up', `Better than the $${R.SAVED} one`];
+      return { subject: `Signed for: ${o.name}`, body: `${m.review == null ? `${D} says it arrived.` : `${D}'s review: "${REV[m.review] || ''}".`} It's in the ledger for good. That's $${R.SAVED} saved.`, buttons: [['See the ledger', desk]] };
+    }
   }
-  const badgeCounts = {};
-  s.sessions.forEach(x => x.badges.forEach(b => badgeCounts[b] = (badgeCounts[b] || 0) + 1));
-  return Object.assign(base, {
-    status: s.status, urgent: s.urgent, requestedAt: s.requestedAt, proposal: s.proposal, karloNote: s.karloNote,
-    updatedAt: s.updatedAt, sessions: s.sessions.slice(0, 30), totalSessions: s.sessions.length,
-    totalPieces: s.sessions.reduce((t, x) => t + (x.pieces || 0), 0),
-    streak: weekStreak_(s.sessions), badges: PUZZLE_BADGES, badgeCounts, daily: s.daily,
-    celebrating: s.celebrateUntil > Date.now(), spamCount: s.spamCount,
-  });
+  return null;
 }
 
-function adminView_() {
+/** The puzzle email after a press: the same wording as the page's tester inbox (src/App.jsx). */
+function sendPuzzleLetter_(rec) {
+  const s = rec.state, P = PuzzleRules, caseNo = s.next + 1;
+  const L = s.ready ? ['You kept a week going. Claim your reward', 'Seven days, and the square held. Something is waiting for you.', 'Claim it']
+    : s.today ? [`Case ${caseNo - 1} is already closed`, `One case a day. You scored ${s.today.total} today. A fresh one unlocks tomorrow.`, 'See today\'s result']
+    : P.allPlayed(s) ? ['No new case today', 'Every case so far is closed. More are being made.', 'Open the page']
+    : P.tutorialDone(s) ? [`Case ${caseNo} is ready`, 'Nine words, two sets of parents, one kid who does not belong. Fresh off the press.', 'Open today\'s puzzle']
+    : ['Your first case is ready', 'It comes with a guide who walks you through it. About five minutes.', 'Open today\'s puzzle'];
+  mail_('puzzle', L[0], L[1], [[L[2], links_().puzzle.portal]]);
+}
+
+/** to: 'karlo' | 'juice' | 'puzzle' (the two recipients). Skips quietly if that address isn't set. */
+function mail_(to, subject, body, buttons) {
+  const cfg = getConfig_();
+  const addr = to === 'karlo' ? (cfg.emails.karlo || Session.getEffectiveUser().getEmail()) : cfg.emails[to];
+  if (!addr) { console.log('No email set for ' + to + ': ' + subject); return; }
+  buttons = buttons || [];
+  const from = to === 'karlo' ? 'Bat Signal 🦇' : to === 'puzzle' ? 'The Pun-nett Square' : 'JuiceTracker';
+  const btns = buttons.map(b => `<p style="margin:10px 0"><a href="${esc_(b[1])}" style="display:inline-block;background:#1b1b1f;color:#fff;padding:13px 20px;border-radius:12px;text-decoration:none;font-weight:700">${esc_(b[0])}</a></p>`).join('');
+  try {
+    MailApp.sendEmail({
+      to: addr, subject, name: from,
+      body: body + '\n\n' + buttons.map(b => b[0] + ': ' + b[1]).join('\n'),
+      htmlBody: `<div style="font:16px/1.45 system-ui,-apple-system,sans-serif;max-width:520px">${esc_(body).replace(/\n/g, '<br>')}${btns}</div>`,
+    });
+  } catch (err) { console.error('Mail failed: ' + err); }
+}
+
+// ------------------------------------------------------------------ Karlo's control page
+
+function adminApi_(action, a) {
+  const cfg = getConfig_();
+  const save = c => setProps_({ CONFIG: JSON.stringify(c) });
+  if (action === 'adminSettings') {
+    ['karlo', 'juice', 'puzzle'].forEach(k => {
+      if (a.names && a.names[k]) cfg.names[k] = String(a.names[k]).slice(0, 30);
+      if (a.emails && k in a.emails) cfg.emails[k] = String(a.emails[k] || '').trim().slice(0, 200);
+    });
+    if (a.tz) cfg.tz = String(a.tz).slice(0, 60);
+    save(cfg);
+  } else if (action === 'adminOverride') {
+    const g = a.gift; if (GIFTS.indexOf(g) < 0) throw new Error('Which gift?');
+    if (!a.pattern || a.pattern === 'none') delete cfg[g].override;
+    else cfg[g].override = { pattern: a.pattern, r: a.r | 0, g: a.g | 0, b: a.b | 0, period: (a.period | 0) || 3000, until: a.hours ? Date.now() + a.hours * 3600000 : 0 };
+    save(cfg);
+    CacheService.getScriptCache().remove('LED_' + g);
+  } else if (action === 'adminOta') {
+    CacheService.getScriptCache().put('OTA_' + a.gift, '1', 3600);
+  } else if (action === 'adminTestMail') {
+    mail_(a.to, '🦇 Bat Signal test email', 'If you can read this, emails to this address work.', []);
+  } else if (action === 'adminStartOver') {
+    if (a.confirm !== 'START OVER') throw new Error('Type START OVER to confirm.');
+    withLock_(() => saveRec_(a.gift, freshRec_(a.gift)));
+  } else if (action !== 'adminView') throw new Error('Unknown request: ' + action);
+
   const cache = CacheService.getScriptCache();
-  const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), looks: Object.keys(LOOKS) };
+  const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), today: today_() };
   GIFTS.forEach(g => {
-    out[g] = view_(g);
+    let cur = current_(g);
+    if (cur.rolled) cur = { rec: change_(g, () => ({ save: true })) };
     const seen = cache.get('SEEN_' + g);
-    out[g].board = seen ? JSON.parse(seen) : null;
-    out[g].led = ledLine_(g, loadState_(g));
-    if (g === 'juice') { const s = loadState_('juice'); out[g].couponsUsed = s.coupons.used.slice(0, 10); }
+    out[g] = { state: cur.rec.state, start: cur.rec.start, board: seen ? JSON.parse(seen) : null, led: ledLine_(g, cur.rec),
+               look: g === 'juice' ? juiceLook_(cur.rec.state, cur.rec.meta) : puzzleLook_(cur.rec.state, cur.rec.meta) };
   });
+  out.juice.stats = JuiceRules.stats(out.juice.state);
+  out.puzzle.shown = PuzzleRules.shown(out.puzzle.state);
+  out.puzzle.week = PuzzleRules.WEEK;
   return out;
-}
-
-/** Consecutive weeks (Mon–Sun) with at least one puzzle, counting back from this week or last. */
-function weekStreak_(sessions) {
-  if (!sessions.length) return 0;
-  const wk = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
-  const weeks = new Set(sessions.map(x => wk(x.at)));
-  const W = 7 * 86400000;
-  let cur = wk(Date.now());
-  if (!weeks.has(cur)) cur -= W;
-  let n = 0;
-  while (weeks.has(cur)) { n++; cur -= W; }   // DST shifts are absorbed by setHours(0) in wk()
-  return n;
 }
 
 // ------------------------------------------------------------------ plumbing
 
-function alert_(subject, body) {
-  const cfg = getConfig_();
-  const to = cfg.alertEmail || Session.getEffectiveUser().getEmail();
-  const L = links_();
-  try {
-    MailApp.sendEmail({
-      to, subject, name: 'Bat Signal 🦇',
-      body: body + '\n\nControl page: ' + L.admin,
-      htmlBody: `<div style="font:16px system-ui">${esc_(body).replace(/\n/g, '<br>')}` +
-        `<p><a href="${L.admin}" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none">Open Bat Signal HQ</a></p></div>`,
-    });
-  } catch (err) { console.error('Mail failed: ' + err); }
+// Script Properties allow ~50,000 reads a day on a personal account and each box polls
+// every 15 s, so one execution reads them all once and keeps a copy.
+let PROPS_ = null;
+function props_() { return PROPS_ || (PROPS_ = PropertiesService.getScriptProperties().getProperties()); }
+function prop_(k) { const v = props_()[k]; return v == null ? null : v; }
+function setProps_(o) { PropertiesService.getScriptProperties().setProperties(o); Object.assign(props_(), o); }
+function delProp_(k) { PropertiesService.getScriptProperties().deleteProperty(k); delete props_()[k]; }
+
+// CLOCK_SHIFT_MS exists only for the local preview's "go to tomorrow" button; leave it unset in Apps Script.
+function now_() { return Date.now() + Number(prop_('CLOCK_SHIFT_MS') || 0); }
+function today_() { return Utilities.formatDate(new Date(now_()), getConfig_().tz || 'America/Los_Angeles', 'yyyy-MM-dd'); }
+function dayIndex_(a, b) {
+  const t = s => { const p = s.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+  return Math.round((t(b) - t(a)) / 86400000);
 }
+function who_(g) { return getConfig_().names[g]; }
 
 function links_() {
   const k = getKeys_();
   const url = ScriptApp.getService().getUrl();
   const out = { admin: `${url}?p=admin&t=${k.admin}` };
-  GIFTS.forEach(g => out[g] = { portal: `${url}?p=${g}&t=${k['portal_' + g]}`, device: `${url}?d=${k['device_' + g]}` });
+  GIFTS.forEach(g => out[g] = { portal: `${url}?p=${g}&t=${k['portal_' + g]}`, desk: `${url}?p=${g}&t=${k.admin}`, device: `${url}?d=${k['device_' + g]}` });
   return out;
 }
-
 function roleFor_(t) {
   if (!t) return null;
   const k = getKeys_();
@@ -486,20 +507,15 @@ function roleFor_(t) {
   return GIFTS.find(g => k['portal_' + g] === t) || null;
 }
 function giftForDevice_(d) { const k = getKeys_(); return GIFTS.find(g => k['device_' + g] === d) || null; }
-function getKeys_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('KEYS') || '{}'); }
+function getKeys_() { return JSON.parse(prop_('KEYS') || '{}'); }
 function getConfig_() {
-  const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONFIG') || 'null') || defaultConfig_();
+  const c = Object.assign(defaultConfig_(), JSON.parse(prop_('CONFIG') || '{}'));
   GIFTS.forEach(g => c[g] = c[g] || {});
   return c;
 }
-function loadState_(g) {
-  const raw = PropertiesService.getScriptProperties().getProperty('STATE_' + g);
-  return Object.assign(defaultState_(g), raw ? JSON.parse(raw) : {});
-}
-function saveState_(g, s) { PropertiesService.getScriptProperties().setProperty('STATE_' + g, JSON.stringify(s)); }
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(25000);
   try { return fn(); } finally { lock.releaseLock(); }
 }
 function rand_(n) {
@@ -509,3 +525,8 @@ function rand_(n) {
 }
 function esc_(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function text_(s) { return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT); }
+function note_(msg, buttons) {
+  const b = (buttons || []).map(x => `<p><a href="${esc_(x[1])}" target="_top" style="display:inline-block;background:#1b1b1f;color:#fff;padding:13px 20px;border-radius:12px;text-decoration:none;font-weight:700">${esc_(x[0])}</a></p>`).join('');
+  return HtmlService.createHtmlOutput(`<div style="font:18px/1.45 system-ui,sans-serif;max-width:480px;margin:18vh auto;padding:0 18px;text-align:center"><p>${esc_(msg)}</p>${b}</div>`)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}

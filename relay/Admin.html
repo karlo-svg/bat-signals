@@ -12,229 +12,182 @@
   .tabs { display: flex; gap: 6px; position: sticky; top: 0; background: #0e0f13; padding: 8px 0; z-index: 5; }
   .tabs button { flex: 1; padding: 12px; border-radius: 12px; background: #20232c; color: #aab; font-weight: 800; }
   .tabs button.on { background: #fff; color: #111; }
-  .tabs .dotalert { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; margin-left: 4px; vertical-align: middle; }
+  .dotalert { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; margin-left: 4px; vertical-align: middle; }
   .b { padding: 14px; border-radius: 14px; font-weight: 800; background: #2a2d38; color: #fff; width: 100%; margin-top: 8px; font-size: 16px; }
-  .b:disabled { opacity: .5; }
-  .go { background: #2fd17a; color: #062b16; font-size: 19px; padding: 18px; }
+  .b:disabled { opacity: .45; }
+  .go { background: #2fd17a; color: #062b16; font-size: 18px; padding: 17px; }
   .warn { background: #ffb703; color: #2b1d00; }
-  .blue { background: #4d7cff; }
   .danger { background: #3a1d22; color: #ff9aa5; }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 800; background: #2a2d38; }
-  .ok { background: #12391f; color: #6dffa6; }
-  .bad { background: #3a1d22; color: #ff9aa5; }
-  input, textarea, select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #333849; background: #0e0f13; color: #fff; margin-top: 6px; }
-  label { font-size: 13px; opacity: .8; display: block; margin-top: 10px; }
-  .stages button { display: block; width: 100%; text-align: left; padding: 10px 12px; margin: 4px 0; border-radius: 10px; background: #20232c; color: #ccd; }
-  .stages button.cur { background: #ff7a00; color: #fff; font-weight: 800; }
-  .stages button.past { opacity: .5; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .chips button { padding: 8px 10px; border-radius: 10px; background: #20232c; color: #ccd; font-size: 13px; }
-  .badgepick label { display: flex; gap: 8px; align-items: center; opacity: 1; margin: 6px 0; font-size: 14px; }
-  .badgepick input { width: auto; margin: 0; }
+  .ok { background: #12391f; color: #6dffa6; } .bad { background: #3a1d22; color: #ff9aa5; }
+  input, select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #333849; background: #0e0f13; color: #fff; margin-top: 6px; }
+  label { font-size: 13px; opacity: .85; display: block; margin-top: 10px; }
+  .checks label { display: flex; gap: 8px; align-items: center; font-size: 15px; opacity: 1; }
+  .checks input { width: auto; margin: 0; }
   .big { font-size: 22px; font-weight: 900; }
-  .link { word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #0e0f13; padding: 8px; border-radius: 8px; margin-top: 4px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .grid2 .b { margin-top: 0; }
-  li { margin: 5px 0; }
-  ul { padding-left: 18px; }
+  .link { word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #0e0f13; padding: 8px; border-radius: 8px; margin-top: 4px; cursor: pointer; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .grid2 .b { margin-top: 0; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+  li { margin: 5px 0; } ul { padding-left: 18px; }
+  a { color: #8fb3ff; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>🦇 Bat Signal HQ</h1>
   <div class="tabs">
-    <button data-tab="juice" class="on">🍊 Juice<span id="jAlert"></span></button>
-    <button data-tab="puzzle">🧩 Puzzle<span id="pAlert"></span></button>
+    <button data-tab="juice" class="on">🍊 <span id="nJ">Juice</span><span id="aJ"></span></button>
+    <button data-tab="puzzle">🧩 <span id="nP">Puzzle</span><span id="aP"></span></button>
     <button data-tab="setup">⚙️ Setup</button>
   </div>
 
-  <!-- ===== JUICE ===== -->
   <section id="tab-juice">
     <div class="card">
       <div class="row"><div class="grow big" id="jHead"></div><span class="pill" id="jBoard"></span></div>
       <div class="tiny muted" id="jSub"></div>
-      <button class="b go" id="jNext"></button>
-      <label>Note to show on their tracker (optional)</label>
-      <div class="row"><input id="jNote" placeholder="e.g. Sourcing the finest blood oranges"><button class="b" style="width:auto;margin-top:6px" id="jNoteBtn">Save</button></div>
-      <div class="stages" id="jStages" style="margin-top:12px"></div>
-      <button class="b danger" id="jCancel">Cancel order</button>
+      <div id="jMoves"></div>
+      <div class="tiny" style="margin-top:10px"><a id="jDesk" target="_top">Open the juice page as the juicer →</a></div>
     </div>
-    <div class="card">
-      <h2>💆 Coupons</h2>
-      <div id="jCoupon"></div>
-      <div class="grid2" style="margin-top:8px"><button class="b" id="jRefill">Refill book</button><div class="tiny muted" id="jLeft" style="align-self:center"></div></div>
-      <ul class="tiny" id="jUsed"></ul>
-    </div>
-    <div class="card"><h2>📜 Recent reviews</h2><ul class="tiny" id="jHist"></ul></div>
+    <div class="card"><h2>🧊 Fridge</h2><div class="tiny muted">What's ticked shows up in the game.</div><div class="checks" id="jFridge"></div></div>
+    <div class="card"><h2>📒 Ledger</h2><div class="tiny" id="jStats"></div><ul class="tiny" id="jLedger"></ul></div>
   </section>
 
-  <!-- ===== PUZZLE ===== -->
   <section id="tab-puzzle" class="hidden">
     <div class="card">
       <div class="row"><div class="grow big" id="pHead"></div><span class="pill" id="pBoard"></span></div>
       <div class="tiny muted" id="pSub"></div>
-      <label>Note (optional)</label>
-      <input id="pNote" placeholder="e.g. Bringing snacks. Clear the big table.">
-      <div class="grid2" style="margin-top:8px">
-        <button class="b go" id="pAccept">✅ Accept</button>
-        <button class="b blue" id="pOnway">🏃 On my way</button>
-      </div>
-      <label>…or suggest another time</label>
-      <input id="pWhen" placeholder="Saturday 2pm">
-      <div class="chips" id="pChips"></div>
-      <button class="b warn" id="pPropose">📅 Suggest this time</button>
-      <button class="b danger" id="pReset">Clear summons</button>
+      <div id="pWeek" style="margin-top:10px;font-size:20px"></div>
+      <button class="b" id="pPress">Press the button (test, sends the email)</button>
+      <div class="tiny" style="margin-top:10px"><a id="pPage" target="_top">Open the puzzle page →</a></div>
     </div>
-    <div class="card">
-      <h2>🏆 Log a finished puzzle</h2>
-      <label>Puzzle name</label><input id="cName" placeholder="1000-piece Lighthouse at Dusk">
-      <label>Pieces</label><input id="cPieces" type="number" inputmode="numeric" placeholder="1000">
-      <label>Badges earned</label><div class="badgepick" id="cBadges"></div>
-      <label>Hall of Fame note</label><input id="cNote" placeholder="Someone hid the last piece in their sock">
-      <button class="b go" id="cDone">Add to Hall of Fame 🎉</button>
-    </div>
-    <div class="card"><h2>🏛️ Hall of Fame</h2><ul class="tiny" id="pHof"></ul></div>
   </section>
 
-  <!-- ===== SETUP ===== -->
   <section id="tab-setup" class="hidden">
     <div class="card">
-      <h2>Names & alerts</h2>
-      <label>Your name (shown on portals)</label><input id="sKarlo">
-      <label>Juice recipient</label><input id="sJuice">
-      <label>Puzzle recipient</label><input id="sPuzzle">
-      <label>Alert email (blank = this Google account)</label><input id="sEmail" type="email">
+      <h2>Names & emails</h2>
+      <div class="tiny muted">Kept in the script's private settings, never in the public code. Swap the test addresses for the real ones before you hand the gifts over.</div>
+      <label>Your name</label><input id="nK">
+      <label>Your alert email (blank = this Google account)</label><input id="eK" type="email" autocomplete="off">
+      <label>Juice recipient's name</label><input id="nJu">
+      <label>Juice recipient's email</label><input id="eJ" type="email" autocomplete="off">
+      <label>Puzzle recipient's name</label><input id="nPu">
+      <label>Puzzle recipient's email</label><input id="eP" type="email" autocomplete="off">
+      <label>Time zone (when "midnight" happens)</label><input id="tz">
       <button class="b go" id="sSave">Save</button>
-      <div class="tiny muted" id="sQuota" style="margin-top:6px"></div>
+      <div class="grid2" style="margin-top:8px"><button class="b" data-mail="juice">Test email: juice</button><button class="b" data-mail="puzzle">Test email: puzzle</button></div>
+      <button class="b" data-mail="karlo">Test email: me</button>
+      <div class="tiny muted" id="quota" style="margin-top:6px"></div>
     </div>
-    <div class="card" id="sLinks"></div>
+    <div class="card" id="links"></div>
     <div class="card">
       <h2>💡 Light override</h2>
-      <div class="tiny muted">For seasonal modes or testing. Overrides the normal status colour.</div>
-      <label>Board</label><select id="oGift"><option value="juice">Juice</option><option value="puzzle">Puzzle</option></select>
-      <label>Pattern</label>
-      <select id="oPat"><option value="none">None (normal behaviour)</option><option>solid</option><option>breathe</option><option>pulse</option><option>blink</option><option>rainbow</option><option>sparkle</option><option>off</option></select>
-      <div class="grid2"><div><label>Colour</label><input id="oCol" type="color" value="#ff2266" style="height:48px;padding:4px"></div>
-        <div><label>Hours (0 = until cleared)</label><input id="oHours" type="number" value="1"></div></div>
+      <div class="tiny muted">Seasonal modes or testing. Replaces the normal colour until cleared or the hours run out.</div>
+      <label>Box</label><select id="oGift"><option value="juice">Juice</option><option value="puzzle">Puzzle</option></select>
+      <label>Pattern</label><select id="oPat"><option value="none">None (normal)</option><option>solid</option><option>breathe</option><option>pulse</option><option>blink</option><option>rainbow</option><option>sparkle</option><option>off</option></select>
+      <div class="grid2"><div><label>Colour</label><input id="oCol" type="color" value="#ff2266" style="height:48px;padding:4px"></div><div><label>Hours (0 = until cleared)</label><input id="oHours" type="number" value="1"></div></div>
       <button class="b" id="oSet">Apply</button>
     </div>
     <div class="card">
       <h2>🔄 Firmware</h2>
-      <div class="tiny muted">Boards check GitHub once a day. This asks one to check on its next poll.</div>
-      <div class="grid2" style="margin-top:8px"><button class="b" data-ota="juice">Juice board</button><button class="b" data-ota="puzzle">Puzzle board</button></div>
+      <div class="tiny muted">Boxes check GitHub once a day. This asks one to check on its next poll.</div>
+      <div class="grid2" style="margin-top:8px"><button class="b" data-ota="juice">Juice box</button><button class="b" data-ota="puzzle">Puzzle box</button></div>
+    </div>
+    <div class="card">
+      <h2>Start a gift over</h2>
+      <div class="tiny muted">Wipes that gift's orders, ledger, week and rewards. Type START OVER first. Do this after testing, before handing over.</div>
+      <input id="soTxt" placeholder="START OVER">
+      <div class="grid2" style="margin-top:8px"><button class="b danger" data-over="juice">Juice</button><button class="b danger" data-over="puzzle">Puzzle</button></div>
     </div>
   </section>
 </div>
 
 <script>
-  let V = null, tab = 'juice';
-  const LONG_AGO = 90 * 1000;
-
+  let V = null;
+  const LIVE = 90 * 1000;
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-    tab = b.dataset.tab;
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-    ['juice', 'puzzle', 'setup'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== tab));
+    ['juice', 'puzzle', 'setup'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
   });
-
-  function boardPill(el, b) {
-    const on = b && Date.now() - b.at < LONG_AGO;
-    el.className = 'pill ' + (on ? 'ok' : 'bad');
-    el.textContent = b ? (on ? '● board online' : '○ board seen ' + ago(b.at)) + ' · v' + b.fw : '○ board never seen';
-    el.title = b ? 'Wi-Fi ' + b.rssi + ' dBm' : '';
-  }
+  const pill = (el, b) => { const on = b && Date.now() - b.at < LIVE;
+    el.className = 'pill ' + (on ? 'ok' : 'bad'); el.textContent = b ? (on ? '● box online' : '○ box seen ' + ago(b.at)) + ' · v' + b.fw : '○ box never seen'; };
+  const swatch = led => { const p = led.split(' '); return p[1] === 'off' ? '⚫ off' : `<span class="swatch" style="background:${p[1] === 'rainbow' ? 'linear-gradient(90deg,red,orange,green,blue)' : `rgb(${p[2]},${p[3]},${p[4]})`}"></span>${p[1]}`; };
+  const refresh = () => call('adminView').then(render);
+  const admin = (btn, action, args, msg) => busy(btn, call(action, args)).then(v => { render(v); if (msg) toast(msg); });
+  const act = (gift) => (btn, type, data, msg) => busy(btn, call('act', { gift, type, data })).then(refresh).then(() => msg && toast(msg));
+  const juice = act('juice'), puzzle = act('puzzle');
 
   function render(v) {
     V = v;
-    const J = v.juice, P = v.puzzle;
-    // --- juice ---
-    boardPill($('#jBoard'), J.board);
-    const live = J.stage >= 0;
-    $('#jHead').textContent = live ? (J.double ? '🍊🍊 DOUBLE · ' : '🍊 ') + J.stages[J.stage].title : 'No order';
-    $('#jSub').textContent = live ? `Order #${J.orderId} from ${J.name}, placed ${ago(J.orderedAt)}` + (J.spamCount ? ` · pressed again ×${J.spamCount}` : '') : 'Waiting for ' + J.name + ' to press.';
-    const nxt = live ? J.stage + 1 : 0;
-    $('#jNext').textContent = !live ? 'Start an order manually' : nxt < J.stages.length ? 'Next: ' + J.stages[nxt].icon + ' ' + J.stages[nxt].title : 'Waiting for their rating…';
-    $('#jNext').disabled = live && nxt >= J.stages.length;
-    $('#jNext').dataset.to = nxt;
-    $('#jCancel').classList.toggle('hidden', !live);
-    $('#jStages').innerHTML = J.stages.map((s, i) => `<button data-to="${i}" class="${i === J.stage ? 'cur' : i < J.stage ? 'past' : ''}">${s.icon} ${s.title}</button>`).join('');
-    if (document.activeElement !== $('#jNote')) $('#jNote').value = J.karloNote || '';
-    $('#jAlert').innerHTML = (J.stage === 0 || (J.coupons.active && J.coupons.active.status === 'requested')) ? '<span class="dotalert"></span>' : '';
-    const c = J.coupons.active;
-    $('#jCoupon').innerHTML = c ? `<div class="big">${esc(c.title)}</div><div class="tiny muted">Redeemed ${ago(c.at)} · ${c.status}</div>
-      <div class="grid2" style="margin-top:8px">${c.status === 'requested' ? '<button class="b warn" data-cs="accepted">On it 👐</button>' : '<span></span>'}
-      <button class="b go" data-cs="done">Done ✓</button></div>` : '<div class="tiny muted">No coupon waiting.</div>';
-    $('#jLeft').textContent = J.coupons.left + ' left in the book · ' + J.coupons.usedCount + ' used';
-    $('#jUsed').innerHTML = (J.couponsUsed || []).map(u => `<li>${esc(u.title)} · ${dateStr(u.at)}</li>`).join('');
-    $('#jHist').innerHTML = J.history.map(h => `<li>${dateStr(h.at)} ${'🍊'.repeat(h.stars)} ${h.double ? '(double)' : ''} ${h.comment ? '· "' + esc(h.comment) + '"' : ''}</li>`).join('') || '<li class="muted">None yet.</li>';
+    const C = v.config, J = v.juice.state, P = v.puzzle.state, o = J.order;
+    $('#nJ').textContent = C.names.juice; $('#nP').textContent = C.names.puzzle;
 
-    // --- puzzle ---
-    boardPill($('#pBoard'), P.board);
-    const head = { idle: '😴 No summons', pending: P.urgent ? '🚨 PUZZLE EMERGENCY' : '🧩 Summoned!', accepted: '✅ Accepted', onway: '🏃 On your way',
-                   proposed: '📅 You proposed ' + (P.proposal ? P.proposal.when : ''), scheduled: '🗓️ Date set: ' + (P.proposal ? P.proposal.when : '') }[P.status];
-    $('#pHead').textContent = P.celebrating ? '🏆 Celebrating!' : head;
-    $('#pSub').textContent = P.status === 'pending' ? `${P.name} summoned you ${ago(P.requestedAt)}` + (P.spamCount ? ` · again ×${P.spamCount}` : '')
-      : `Streak ${P.streak} wk · ${P.totalSessions} puzzles · ${P.totalPieces} pieces`;
-    $('#pAlert').innerHTML = P.status === 'pending' ? '<span class="dotalert"></span>' : '';
-    if (!$('#cBadges').children.length) $('#cBadges').innerHTML = P.badges.map(b => `<label><input type="checkbox" value="${b.key}"> ${b.icon} ${esc(b.title)}</label>`).join('');
-    $('#pHof').innerHTML = P.sessions.map((s, i) => `<li><b>${esc(s.name)}</b> · ${s.pieces || '?'} pcs · ${dateStr(s.at)} <button class="pill bad" data-del="${i}">delete</button></li>`).join('') || '<li class="muted">Empty.</li>';
+    // ---- juice ----
+    pill($('#jBoard'), v.juice.board);
+    $('#jHead').textContent = o ? `${o.name} · ${o.status}` : J.light === 'pressed' ? 'Juice bar open: playing for a juice' : 'No order';
+    $('#jSub').innerHTML = `Light: ${swatch(v.juice.led)}` + (o ? ` · No. ${o.no}` : '') + (o && o.missing && o.missing.length ? ` · missing ${esc(o.missing.join(', '))}` : '');
+    let m = '';
+    if (o && o.status === 'waiting') m += `<button class="b go" data-j="start">Juice in progress</button>`;
+    if (o && ['waiting', 'making'].includes(o.status)) m += `<label>Missing something? Tick it and send ${esc(C.names.juice)} shopping</label><div class="checks">${Object.keys(o.items).map(k => `<label><input type="checkbox" value="${esc(k)}"> ${esc(k)}</label>`).join('')}</div><button class="b warn" data-j="missing">Send ${esc(C.names.juice)} shopping</button>`;
+    if (o && ['missing', 'bought'].includes(o.status)) m += `<button class="b go" data-j="restock">Restocked</button>`;
+    if (o) m += `<button class="b ${o.status === 'making' ? 'go' : ''}" data-j="deliver">Delivered</button>`;
+    if (o && o.status === 'waiting') m += `<button class="b danger" data-j="veto">Veto (one a month)</button>`;
+    if (!o) m += `<button class="b" data-j="press">Press the button (test, sends the email)</button>`;
+    $('#jMoves').innerHTML = m;
+    $('#jDesk').href = v.links.juice.desk;
+    $('#aJ').innerHTML = o && o.status === 'waiting' ? '<span class="dotalert"></span>' : '';
+    const all = [...new Set([...J.fridge, 'apple', 'beet', 'carrot', 'celery', 'pomegranate', 'ginger', ...J.wishes.map(w => w.id)])];
+    $('#jFridge').innerHTML = all.map(k => `<label><input type="checkbox" data-f="${esc(k)}" ${J.fridge.includes(k) ? 'checked' : ''}> ${esc(k)}${J.wishes.some(w => w.id === k && w.state === 'wished') ? ' <span class="tiny">(wished for)</span>' : ''}</label>`).join('');
+    const st = v.juice.stats;
+    $('#jStats').textContent = `${st.count} juices · $${st.saved} saved · streak ${st.streak}`;
+    $('#jLedger').innerHTML = J.ledger.slice(-10).reverse().map(e => `<li>No. ${e.no} ${esc(e.name)} ${e.signed ? '✓' : '(unsigned)'}</li>`).join('') || '<li class="muted">Nothing yet</li>';
 
-    // --- setup ---
-    const C = v.config;
-    if (!$('#sKarlo').matches(':focus')) {
-      $('#sKarlo').value = C.karloName; $('#sJuice').value = C.juice.name; $('#sPuzzle').value = C.puzzle.name; $('#sEmail').value = C.alertEmail || '';
+    // ---- puzzle ----
+    pill($('#pBoard'), v.puzzle.board);
+    $('#pHead').textContent = P.ready ? '🌈 Reward ready' : P.today ? `✅ Solved today (${P.today.total})` : P.pressed ? '🧩 Case unlocked, not solved yet' : 'Not pressed today';
+    $('#pSub').innerHTML = `Light: ${swatch(v.puzzle.led)} · day ${P.day} · next case ${P.next + 1} · ${P.rewards.length} rewards redeemed`;
+    const shown = v.puzzle.shown;
+    $('#pWeek').innerHTML = Array.from({ length: v.puzzle.week }, (_, i) => shown[i] === 'S' ? '✅' : shown[i] === 'M' ? '😅' : '⬜').join(' ');
+    $('#pPress').disabled = !!P.pressed;
+    $('#pPage').href = v.links.puzzle.desk;
+    $('#aP').innerHTML = P.ready ? '<span class="dotalert"></span>' : '';
+
+    // ---- setup ----
+    if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#tab-setup')) {
+      $('#nK').value = C.names.karlo; $('#nJu').value = C.names.juice; $('#nPu').value = C.names.puzzle;
+      $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz;
     }
-    $('#sQuota').textContent = 'Emails left today: ' + v.mailLeft;
+    $('#quota').textContent = `Emails left today: ${v.mailLeft} · today is ${v.today} (${C.tz})`;
     const L = v.links;
-    $('#sLinks').innerHTML = '<h2>🔗 Links</h2>' + ['juice', 'puzzle'].map(g =>
-      `<div style="margin-top:10px"><b>${g === 'juice' ? '🍊 Juice' : '🧩 Puzzle'}</b> <span class="tiny muted">light now: ${esc(v[g].led)}</span>
-       <div class="tiny" style="margin-top:6px">Portal (send to ${esc(C[g].name)}):</div><div class="link" data-copy="${esc(L[g].portal)}">${esc(L[g].portal)}</div>
-       <div class="tiny" style="margin-top:6px">Board link (paste into BatSignal-Setup):</div><div class="link" data-copy="${esc(L[g].device)}">${esc(L[g].device)}</div></div>`).join('') +
-      '<div class="tiny muted" style="margin-top:8px">Tap a link to copy it.</div>';
+    $('#links').innerHTML = '<h2>🔗 Links</h2><div class="tiny muted">Tap a link to copy it.</div>' + ['juice', 'puzzle'].map(g =>
+      `<div style="margin-top:10px"><b>${g === 'juice' ? '🍊' : '🧩'} ${esc(C.names[g])}</b>
+       <div class="tiny" style="margin-top:6px">Their page (emails link here too):</div><div class="link" data-copy="${esc(L[g].portal)}">${esc(L[g].portal)}</div>
+       <div class="tiny" style="margin-top:6px">Box link (paste into BatSignal-Setup on THIS gift's box):</div><div class="link" data-copy="${esc(L[g].device)}">${esc(L[g].device)}</div></div>`).join('');
   }
 
-  // Two taps instead of confirm(): pop-up dialogs are unreliable inside Apps Script pages.
-  function sure(btn) {
-    if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; return true; }
-    btn.dataset.label = btn.textContent; btn.dataset.armed = 1; btn.textContent = 'Tap again to confirm';
-    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 3000);
-    return false;
-  }
-  const act = (btn, action, args, msg) => busy(btn, call(action, args)).then(v => { render(v); if (msg) toast(msg); });
-
-  // juice
-  $('#jNext').onclick = e => act(e.target, 'stage', { gift: 'juice', to: +e.target.dataset.to, note: $('#jNote').value }, '🍊 Tracker updated');
-  $('#jStages').onclick = e => { const b = e.target.closest('button'); if (b) act(b, 'stage', { gift: 'juice', to: +b.dataset.to }, 'Stage set'); };
-  $('#jNoteBtn').onclick = e => act(e.target, 'note', { gift: 'juice', note: $('#jNote').value }, 'Note saved');
-  $('#jCancel').onclick = e => { if (sure(e.target)) act(e.target, 'stage', { gift: 'juice', to: -1, note: '' }, 'Order cancelled'); };
-  $('#jCoupon').onclick = e => { const b = e.target.closest('[data-cs]'); if (b) act(b, 'couponStatus', { gift: 'juice', status: b.dataset.cs }, 'Coupon updated'); };
-  $('#jRefill').onclick = e => act(e.target, 'refill', { gift: 'juice' }, '💆 Coupon book refilled');
-
-  // puzzle
-  const nextDay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString(undefined, { weekday: 'long' }); };
-  $('#pChips').innerHTML = ['Tonight 8pm', 'Tomorrow evening', nextDay(2) + ' afternoon', 'This weekend', 'In 1 hour'].map(t => `<button>${t}</button>`).join('');
-  $('#pChips').onclick = e => { if (e.target.tagName === 'BUTTON') $('#pWhen').value = e.target.textContent; };
-  $('#pAccept').onclick = e => act(e.target, 'accept', { gift: 'puzzle', note: $('#pNote').value }, '✅ Accepted. Their light is green.');
-  $('#pOnway').onclick = e => act(e.target, 'onway', { gift: 'puzzle', note: $('#pNote').value }, '🏃 They know you\'re coming');
-  $('#pPropose').onclick = e => { if (!$('#pWhen').value.trim()) return toast('Pick a time first');
-    act(e.target, 'propose', { gift: 'puzzle', when: $('#pWhen').value, note: $('#pNote').value }, '📅 Proposal sent. Their light is blue.'); };
-  $('#pReset').onclick = e => { if (sure(e.target)) act(e.target, 'reset', { gift: 'puzzle' }, 'Cleared'); };
-  $('#cDone').onclick = e => {
-    const badges = [...document.querySelectorAll('#cBadges input:checked')].map(x => x.value);
-    act(e.target, 'complete', { gift: 'puzzle', name: $('#cName').value, pieces: +$('#cPieces').value, note: $('#cNote').value, badges }, '🏆 Logged! Their light is partying.')
-      .then(() => { ['#cName', '#cPieces', '#cNote'].forEach(s => $(s).value = ''); document.querySelectorAll('#cBadges input').forEach(x => x.checked = false); confetti(); });
+  $('#jMoves').onclick = e => {
+    const b = e.target.closest('[data-j]'); if (!b) return;
+    const t = b.dataset.j;
+    if (t === 'missing') {
+      const ids = [...document.querySelectorAll('#jMoves .checks input:checked')].map(x => x.value);
+      if (!ids.length) return toast('Tick what is missing first');
+      return juice(b, 'missing', ids, 'Shopping list sent');
+    }
+    juice(b, t, undefined, { start: 'In progress: email sent', restock: 'Back to juicing', deliver: 'Delivered', veto: 'Vetoed', press: 'Pressed' }[t]);
   };
-  $('#pHof').onclick = e => { const b = e.target.closest('[data-del]'); if (b && sure(b)) act(b, 'deleteSession', { gift: 'puzzle', i: +b.dataset.del }); };
+  $('#jFridge').onchange = e => { const k = e.target.dataset.f; if (k) juice(null, V.juice.state.fridge.includes(k) ? 'fridge' : 'stock', k); };
+  $('#pPress').onclick = e => puzzle(e.target, 'press', undefined, 'Pressed. The email is on its way.');
 
-  // setup
-  $('#sSave').onclick = e => act(e.target, 'settings', { karloName: $('#sKarlo').value, juiceName: $('#sJuice').value, puzzleName: $('#sPuzzle').value, alertEmail: $('#sEmail').value }, 'Saved');
-  $('#sLinks').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
-  $('#oSet').onclick = e => {
-    const h = $('#oCol').value, n = parseInt(h.slice(1), 16);
-    act(e.target, 'override', { gift: $('#oGift').value, pattern: $('#oPat').value, r: n >> 16 & 255, g: n >> 8 & 255, b: n & 255, period: 2500, hours: +$('#oHours').value }, 'Light updated (within ~30 s)');
-  };
-  document.querySelectorAll('[data-ota]').forEach(b => b.onclick = () => act(b, 'otaNow', { gift: b.dataset.ota }, 'Board will check for updates on its next poll'));
+  $('#sSave').onclick = e => admin(e.target, 'adminSettings', {
+    names: { karlo: $('#nK').value, juice: $('#nJu').value, puzzle: $('#nPu').value },
+    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value }, 'Saved');
+  document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => admin(b, 'adminTestMail', { to: b.dataset.mail }, 'Sent (if that address is set)'));
+  $('#links').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
+  $('#oSet').onclick = e => { const n = parseInt($('#oCol').value.slice(1), 16);
+    admin(e.target, 'adminOverride', { gift: $('#oGift').value, pattern: $('#oPat').value, r: n >> 16 & 255, g: n >> 8 & 255, b: n & 255, period: 2500, hours: +$('#oHours').value }, 'Light updated (within ~20 s)'); };
+  document.querySelectorAll('[data-ota]').forEach(b => b.onclick = () => admin(b, 'adminOta', { gift: b.dataset.ota }, 'It will check on its next poll'));
+  document.querySelectorAll('[data-over]').forEach(b => b.onclick = () => admin(b, 'adminStartOver', { gift: b.dataset.over, confirm: $('#soTxt').value }, 'Started over').then(() => $('#soTxt').value = ''));
 
-  startPolling(() => call('view').then(render).catch(e => console.warn(e)), 10000);
+  startPolling(() => refresh().catch(e => console.warn(e)), 10000);
 </script>
 </body>
 </html>

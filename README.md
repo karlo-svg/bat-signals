@@ -2,20 +2,20 @@
 
 *Two one-button gifts: press it, and Karlo is summoned.*
 
-A small white box sits at a friend's home with one button and one status light. Pressing it sends Karlo a request, and the friend follows its progress on a silly, over-the-top web page. There are two flavours:
+A small white box sits at a friend's home with one button and one status light. Pressing it starts something on a web page made just for them, and the light follows along. There are two:
 
-- **JuiceTracker** 🍊: order fresh juice like a coupon book, then watch it move through a pizza-tracker of absurd stages ("Oranges personally selected", "Ice consulted", "En route (on foot)"). Includes backrub coupons, a *Squeeze the Orange* tapping game and juice reviews.
-- **Puzzle Summons** 🧩: summon Karlo for a jigsaw session. He accepts or counter-proposes a time. Includes a weekly streak, joke badges, a Hall of Fame and a daily slide puzzle.
+- **JuiceTracker** 🍊: a press opens the juice bar. They play a fruit-slicing game to fill a glass, and the full glass is the order. Karlo gets an email with one-tap answers ("Juice in progress", "Missing ingredients"); missing groceries go back to the drinker with shopping links. Every juice lands in a signed ledger ($13 saved each).
+- **The Pun-nett Square** 🧩: a press unlocks one fresh word puzzle a day and emails the link. A week of solved days (one missed day forgiven) earns a real-world reward, and Karlo is told when it's redeemed.
 
 | | |
 |---|---|
-| **Name** | Bat Signals (JuiceTracker + Puzzle Summons) |
+| **Name** | Bat Signals (JuiceTracker + The Pun-nett Square) |
 | **Link** | This repo |
 | **Problem** | "Text me when you want juice" is easy to forget and less fun. A physical button and a live tracker turn a small favour into a running joke and a gift. |
 | **For** | Two friends, as Christmas 2026 gifts. The pattern works for any "press to request, watch it progress" loop. |
-| **What it does** | Button press → Apps Script relay → email to Karlo. Karlo moves the status forward from a phone page; the friend's light (amber → pulsing green) and web portal update within seconds. Boards update their own firmware over the internet from this repo's releases, with automatic rollback. |
+| **What it does** | Button press → Apps Script relay → the right email to the right person → a web page that runs the game. The relay keeps one shared record per gift, runs the pages' own rules, rolls the day over at midnight, and drives the box's light. Boards update their own firmware from this repo's releases, with automatic rollback. |
 | **Built with** | ESP32-S3 (Arduino, WiFiManager, HTTPS OTA with rollback), Google Apps Script (HtmlService, Properties, Cache, MailApp), plain HTML/CSS/JS portals, GitHub Actions for firmware builds. |
-| **Status** | Prototype, December 2026. Portals and relay tested in a local preview; firmware compiles in CI (esp32 core 4.0.0, 1.24 MB of the 3 MB app partition). |
+| **Status** | Prototype, December 2026. Relay v2 tested end to end in a local preview (button → email → page → light, midnight roll-over, a full puzzle week). Game pages are being finished; a stand-in page serves until they're added. Firmware compiles in CI (esp32 core 4.0.0). |
 | **Shareable publicly** | Yes. No names, emails, links or keys are in the repo: they live in the Apps Script project's properties and are set from the control page. MIT licensed. |
 
 ## How it works
@@ -35,22 +35,23 @@ A small white box sits at a friend's home with one button and one status light. 
 
 ### The light
 
-| Gift | Light | Meaning |
+| Box | Light | Meaning |
 |---|---|---|
-| Juice | solid amber | order received |
+| Juice | amber sparkle | button pressed: go play for a juice |
+| | solid amber | order received, waiting on the juicer |
 | | breathing amber | being made |
-| | pulsing green | en route / ready |
-| | breathing green (20 min) | delivered |
-| | breathing pink | backrub coupon accepted |
-| Puzzle | solid amber / fast amber blink | summoned / **puzzle emergency** |
-| | pulsing green | accepted, or Karlo is on the way |
-| | breathing blue | Karlo proposed another time |
-| | breathing green | the time is agreed |
-| | rainbow (10 min) | puzzle finished, celebrate |
+| | breathing blue / solid blue | waiting on groceries / groceries bought |
+| | pulsing green (20 min) | juice is ready |
+| Puzzle | solid amber (1 min) | press received |
+| | breathing blue | today's puzzle is waiting |
+| | breathing green | solved today |
+| | rainbow | a week done: reward ready |
 | Both | slow dim red blink | can't reach the internet |
 | | magenta blink | the relay doesn't recognise this box: wrong board link pasted |
 | | dim blue | setup hotspot is open |
 | | purple | installing an update |
+
+The colours live in `LOOKS`, `juiceLook_` and `puzzleLook_` in `relay/Code.gs`; changing them needs no firmware update.
 
 ### The button
 
@@ -63,13 +64,14 @@ A small white box sits at a friend's home with one button and one status light. 
 ### 1. Relay (once, about 10 minutes)
 
 1. At [script.google.com](https://script.google.com), create a project called *Bat Signals*.
-2. Add the files from `relay/`: `Code.gs`, plus HTML files named exactly `Shared`, `Juice`, `Puzzle` and `Admin`. In Project Settings, tick *Show "appsscript.json"* and paste in `relay/appsscript.json` (set the `timeZone` to yours; it decides when puzzle "weeks" start).
-3. Select the `setup` function and press **Run**. Approve the permissions (send email as you).
+2. Add every file from `relay/`: the script files `Code`, `RulesJuice` and `RulesPuzzle` (paste each `.gs`), and the HTML files `Shared`, `Standin` and `Admin` (named exactly that). When the game pages are ready they are added as HTML files `Page_juice` and `Page_puzzle`; until then the stand-in page is served. In Project Settings, tick *Show "appsscript.json"* and paste in `relay/appsscript.json`.
+3. Select `setup` and press **Run**. Approve the permissions (send email as you).
 4. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Copy the URL.
-5. Run `showLinks` and open the **Admin** link on your phone. Bookmark it / add it to your home screen.
-6. In **⚙️ Setup**, enter your name, the two recipients' names, and the alert email. The links for each portal and board are listed there too.
+5. Run `showLinks` and open the **control page** link on your phone. Bookmark it.
+6. In **⚙️ Setup**, enter the names and the three email addresses (yours and each recipient's), then use the *Test email* buttons. Names and addresses live only in the script's private settings, never in this repo.
+7. Before handing the gifts over, **Start a gift over** clears your test runs.
 
-Later code changes: **Deploy → Manage deployments → edit → Version: New version**, so the URL stays the same.
+Later code changes: **Deploy → Manage deployments → edit → Version: New version**, so the URL stays the same. If either game page's rules change, run `node tools/build-rules.mjs <juicer folder> <pun-nett-square folder>` and paste the two regenerated `Rules*.gs` files.
 
 ### 2. Boards (once per board, over USB)
 
@@ -117,14 +119,14 @@ LeMotech ABS box, inside 75 × 45 × 20 mm.
 node tools/preview-server.js
 ```
 
-This runs the relay locally with fake Google services (emails print to the console) and prints links for the admin page and both portals. The board side can be poked with curl: `curl "http://localhost:8787/exec?d=<key>&press=long"`.
+This runs the relay locally with fake Google services (emails print to the console) and prints every link. Press a box with curl: `curl "http://localhost:8787/exec?d=<key>&press=short"`. Move the calendar with `curl localhost:8787/__clock?days=1`, and see every email with `/__emails`.
 
 ## Known limits
 
 - Board → relay traffic uses `setInsecure()` (no certificate check), like Review Firefly; the relay only ever returns a colour. Firmware downloads *are* certificate-checked, against the roots in `certs.h`.
 - Apps Script pages show Google's small "created by a Google Apps Script user" banner.
 - Email alerts only. Text messages need a paid SMS service with US carrier registration.
-- Gmail allows about 100 alert emails a day from a personal account; presses within a minute of the last alert don't send another email (upgrades to a double/emergency always do).
+- Gmail allows about 100 emails a day from a personal account. Repeat button presses are throttled so a stuck or excited finger can't flood anyone's inbox.
 
 ## Credits
 

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<script>window.BAT_TOKEN = <?= token ?>; window.BAT_BOOT = <?!= boot ?>;</script>
+<?!= include('Shared') ?>
+<style>
+  body { background: #f6f1ea; color: #1b1b1f; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  .card { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .tag { display: inline-block; background: #ffe7a8; color: #5a3d00; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 8px; }
+  .b { width: 100%; padding: 15px; border-radius: 14px; font-weight: 800; font-size: 17px; background: #1b1b1f; color: #fff; margin-top: 8px; }
+  .b.alt { background: #ece6dc; color: #1b1b1f; }
+  .b:disabled { opacity: .45; }
+  .big { font-size: 22px; font-weight: 900; }
+  .chips label { display: inline-flex; gap: 6px; align-items: center; margin: 4px 10px 4px 0; }
+  ul { padding-left: 18px; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">Stand-in page: the game connects here soon</span>
+  <h1 id="title"></h1>
+  <div class="card" id="now"></div>
+  <div class="card" id="moves"></div>
+  <div class="card" id="more"></div>
+</div>
+<script>
+  let B = window.BAT_BOOT;
+  const J = () => B.gift === 'juice', K = () => B.role === 'karlo';
+  const go = (btn, type, data) => busy(btn, call('act', { gift: B.gift, type, data })).then(b => { B = b; draw(); toast('Done'); });
+
+  function draw() {
+    const s = B.state, P = B.people;
+    $('#title').textContent = J() ? `JuiceTracker for ${P.drinker}` + (K() ? ` (${P.maker}'s desk)` : '')
+                                  : `The Pun-nett Square for ${P.player}` + (K() ? ' (as Karlo)' : '');
+    let now = '', moves = [], more = '';
+    if (J()) {
+      const o = s.order;
+      now = o ? `<div class="big">${esc(o.name)} <span class="muted">No. ${o.no}</span></div><div>Status: <b>${esc(o.status)}</b>${o.missing && o.missing.length ? ' · missing ' + esc(o.missing.join(', ')) : ''}</div>`
+              : s.light === 'pressed' ? '<div class="big">The juice bar is open</div><div>Play for a juice (the game goes here). For now: fill a glass at random.</div>'
+              : '<div class="big">No order</div><div>Press the button on the box to open the juice bar.</div>';
+      const unsigned = s.ledger.filter(e => !e.signed);
+      if (!K()) {
+        if (!o) moves.push(['Fill a glass at random (orders it)', 'order', randomGlass(s)]);
+        if (o && o.status !== 'making') moves.push(['Pour it out', 'cancel']);
+        if (o && o.status === 'missing') moves.push(['I bought them', 'bought']);
+        unsigned.forEach(e => moves.push([`Sign for ${e.name} (No. ${e.no})`, 'sign', { no: e.no, mark: 'stamp', review: 0 }]));
+      } else {
+        if (!o) moves.push(['Press the button (as if on the box)', 'press']);
+        if (o && o.status === 'waiting') moves.push(['Juice in progress', 'start']);
+        if (o && ['waiting', 'making'].includes(o.status)) moves.push([`Missing: ${Object.keys(o.items)[0]}`, 'missing', [Object.keys(o.items)[0]]]);
+        if (o && ['missing', 'bought'].includes(o.status)) moves.push(['Restocked', 'restock']);
+        if (o) moves.push(['Delivered', 'deliver']);
+      }
+      more = `<h2>Ledger</h2><ul>${s.ledger.slice(-8).reverse().map(e => `<li>No. ${e.no} ${esc(e.name)} ${e.signed ? '✓ signed' : '(unsigned)'}</li>`).join('') || '<li class="muted">Nothing yet</li>'}</ul>
+              <h2>Inbox copies</h2><ul>${s.mail[K() ? 'karlo' : 'ben'].slice(0, 6).map(m => `<li>${esc(m.type)}${m.order ? ': ' + esc(m.order.name) : ''}</li>`).join('')}</ul>`;
+    } else {
+      now = s.ready ? '<div class="big">🌈 Reward ready</div>'
+          : s.today ? `<div class="big">✅ Today's case is solved</div><div>Score ${s.today.total}. A fresh one unlocks tomorrow.</div>`
+          : s.pressed ? `<div class="big">🧩 Case ${s.next + 1} is unlocked</div><div>The puzzle goes here.</div>`
+          : '<div class="big">No case today yet</div><div>Press the button on the box.</div>';
+      if (K() && !s.pressed) moves.push(['Press her button (as if on the box)', 'press']);
+      if (s.pressed && !s.today && !s.ready) moves.push(['Mark today\'s case solved (test, score 80)', 'solve', { result: { total: 80 } }]);
+      if (s.ready) { moves.push(['Redeem: game day', 'redeem', { choice: 'game day' }]); moves.push(['Redeem: next game', 'redeem', { choice: 'next game' }]); }
+      more = `<h2>This week</h2><div>${s.run.map(d => d === 'S' ? '✓' : 'oops').join(' · ') || 'Not started'}</div><div class="muted tiny">Day ${s.day}. Points ${s.points}. Rewards so far: ${s.rewards.length}</div>`;
+    }
+    $('#now').innerHTML = now;
+    $('#moves').innerHTML = (moves.length ? '<h2>What you can do</h2>' : '<div class="muted">Nothing to do right now.</div>') +
+      moves.map((m, i) => `<button class="b ${i ? 'alt' : ''}" data-i="${i}">${esc(m[0])}</button>`).join('');
+    $('#moves').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { const m = moves[+b.dataset.i]; go(b, m[1], m[2]); } };
+    $('#more').innerHTML = more;
+  }
+  function randomGlass(s) {
+    const pool = s.fridge.filter(f => f !== 'ginger'), items = {};
+    for (let i = 0; i < 5; i++) { const k = pool[Math.floor(Math.random() * pool.length)] || 'apple'; items[k] = (items[k] || 0) + 1; }
+    return { name: 'Test glass', items };
+  }
+  draw();
+  // Redraw only when something changed, so a button isn't swapped out from under a finger.
+  startPolling(() => call('state', { gift: B.gift }).then(b => {
+    if (JSON.stringify(b.state) === JSON.stringify(B.state)) return;
+    B = b; draw();
+  }).catch(e => console.warn(e)), 8000);
+</script>
+</body>
+</html>

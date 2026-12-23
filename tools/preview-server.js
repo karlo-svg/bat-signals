@@ -4,6 +4,7 @@
 //   node tools/preview-server.js            → http://localhost:8787
 //
 // Emails are printed to the console instead of sent. State lives in memory.
+// Test helpers: GET /__emails (every email so far), GET /__clock?days=1 (move the calendar on).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -35,7 +36,10 @@ function template(file) {
 const ctx = vm.createContext({
   console, JSON, Math, Date, Object, String, Number, Array, Set, Error,
   PropertiesService: { getScriptProperties: () => ({
-    getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
+    getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); },
+    setProperties: o => { for (const k in o) props[k] = String(o[k]); }, deleteProperty: k => { delete props[k]; },
+    getProperties: () => ({ ...props }) }) },
+  Utilities: { formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
   CacheService: { getScriptCache: () => ({
     get: k => (cache[k] && cache[k].exp > Date.now() ? cache[k].v : null),
     put: (k, v, s) => { cache[k] = { v: String(v), exp: Date.now() + (s || 600) * 1000 }; },
@@ -47,11 +51,14 @@ const ctx = vm.createContext({
   ScriptApp: { getService: () => ({ getUrl: () => BASE }) },
   ContentService: { createTextOutput: s => out(s, 'text/plain'), MimeType: { TEXT: 'text/plain' } },
   HtmlService: { createTemplateFromFile: template,
-    createHtmlOutputFromFile: f => out(fs.readFileSync(path.join(RELAY, f + '.html'), 'utf8'), 'text/html'),
+    createHtmlOutputFromFile: f => out(fs.readFileSync(path.join(RELAY, f + '.html'), 'utf8'), 'text/html'),   // throws if missing, like Apps Script
     createHtmlOutput: h => out(h, 'text/html') },
   Logger: { log: s => console.log(s) },
 });
-vm.runInContext(fs.readFileSync(path.join(RELAY, 'Code.gs'), 'utf8'), ctx, { filename: 'Code.gs' });
+// Apps Script loads every .gs file into one global scope; the rules bundles first.
+for (const f of fs.readdirSync(RELAY).filter((f) => f.endsWith('.gs')).sort((a, b) => (a.startsWith('Rules') ? -1 : 0) - (b.startsWith('Rules') ? -1 : 0))) {
+  vm.runInContext(fs.readFileSync(path.join(RELAY, f), 'utf8'), ctx, { filename: f });
+}
 ctx.setup();
 ctx.__sent = sent;
 
@@ -74,6 +81,12 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': o.mime + '; charset=utf-8' });
     return res.end(o.content);
   }
+  if (u.pathname === '/__clock') {
+    const shift = Number(props.CLOCK_SHIFT_MS || 0) + Number(u.searchParams.get('days') || 0) * 86400000;
+    props.CLOCK_SHIFT_MS = String(shift); cache.LED_juice = cache.LED_puzzle = undefined;
+    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('shift days ' + shift / 86400000);
+  }
+  if (u.pathname === '/__state') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ juice: ctx.loadRec_('juice'), puzzle: ctx.loadRec_('puzzle') })); }
   if (u.pathname === '/__emails') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(sent)); }
-  res.writeHead(302, { Location: JSON.parse(props.KEYS) && ctx.links_().admin }); res.end();
+  res.writeHead(302, { Location: ctx.links_().admin }); res.end();
 }).listen(PORT, () => console.log(`\nPreview running: ${ctx.links_().admin}`));
