@@ -48,6 +48,15 @@ jobs:
           for i in 1 2 3; do arduino-cli lib install "WiFiManager@2.0.17" && break; [ $i = 3 ] && exit 1; sleep 10; done
           arduino-cli core list
 
+      - name: Check GitHub's download servers chain to the roots the board trusts
+        run: |
+          # Pull the PEM blocks out of certs.h and use them as the only trusted roots.
+          sed -n 's/^ *"\(.*\)\\n"$/\1/p' firmware/batsignal/certs.h > /tmp/roots.pem
+          grep -c BEGIN /tmp/roots.pem
+          # A real release asset: github.com redirects to the asset CDN, as it will for our updates.
+          curl --cacert /tmp/roots.pem --capath /nonexistent -sSfL -o /dev/null -w '%{url_effective}\n' \
+            https://github.com/arduino/arduino-cli/releases/download/v1.2.2/1.2.2-checksums.txt
+
       - name: Compile
         run: |
           arduino-cli compile --fqbn "$FQBN" --output-dir build --warnings default firmware/batsignal

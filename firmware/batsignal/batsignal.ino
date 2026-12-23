@@ -10,6 +10,9 @@
     long press (1.2 s+)  send the variant ("make it a double" / "puzzle emergency")
     hold 12 s            forget Wi-Fi and settings, reopen the setup hotspot
 
+  The button and the light run in their own task, so a press is never missed
+  while the board is busy talking to the internet.
+
   Light (the on-board RGB LED): whatever the relay says, e.g. amber = order
   received, pulsing green = juice ready. Offline = slow dim red blink.
 
@@ -45,6 +48,10 @@ const unsigned long OTA_EVERY_MS   = 24UL * 60 * 60 * 1000;
 const unsigned long OTA_FIRST_MS   = 2UL * 60 * 1000;
 const unsigned long VERIFY_MS      = 5UL * 60 * 1000;   // new firmware must reach the relay by then
 const unsigned long OFFLINE_REBOOT_MS = 15UL * 60 * 1000;
+const unsigned long WIFI_KICK_MS   = 60UL * 1000;       // re-dial the router if auto-reconnect stalls
+const int  MAX_UPDATE_TRIES = 3;                        // a version that rolls back this often is skipped for good
+const char *SETUP_AP = "BatSignal-Setup";
+const char *SETUP_PASS = "batsignal";                   // keeps neighbours off the setup hotspot (README)
 // -------------------------------------------
 
 Preferences prefs;
@@ -66,7 +73,16 @@ bool online = false;
 unsigned long lastPoll = 0, lastOk = 0, lastOtaCheck = 0, bootMs = 0;
 bool otaCheckedOnce = false, otaNow = false;
 bool pendingVerify = false;
-String pendingPress = "";          // press waiting to be delivered (retry if offline)
+unsigned long wifiLostAt = 0;
+
+// A press waiting to be delivered. Written by the button task, read by the
+// network loop, so it's guarded. kind: 0 none, 1 short, 2 long.
+// pressId lets the relay ignore a retry of a press it already received.
+portMUX_TYPE pressMux = portMUX_INITIALIZER_UNLOCKED;
+volatile int pendingKind = 0;
+volatile uint32_t pressId = 0;
+volatile bool sendNow = false;
+portMUX_TYPE lookMux = portMUX_INITIALIZER_UNLOCKED;
 
 // The core asks this at boot when a fresh update is waiting for approval.
 // Returning true means "we'll decide later" (after the relay answers).
@@ -87,9 +103,13 @@ void hsv(float h, uint8_t &r, uint8_t &g, uint8_t &b) {
   r = rr * 255; g = gg * 255; b = bb * 255;
 }
 
+void setLook(const Look &l) { portENTER_CRITICAL(&lookMux); look = l; portEXIT_CRITICAL(&lookMux); }
+
 void render() {
-  const Look &L = (millis() < overlayUntil) ? overlay : look;
   unsigned long t = millis();
+  portENTER_CRITICAL(&lookMux);
+  const Look L = (t < overlayUntil) ? overlay : look;
+  portEXIT_CRITICAL(&lookMux);
   uint16_t per = L.period ? L.period : 3000;
   float ph = (t % per) / (float)per;   // 0..1
   float k = 1;
@@ -110,14 +130,17 @@ void render() {
 }
 
 void flash(Pattern p, uint8_t r, uint8_t g, uint8_t b, uint16_t period, unsigned long ms) {
+  portENTER_CRITICAL(&lookMux);
   overlay = { p, r, g, b, period };
   overlayUntil = millis() + ms;
+  portEXIT_CRITICAL(&lookMux);
 }
+void clearFlash() { portENTER_CRITICAL(&lookMux); overlayUntil = 0; portEXIT_CRITICAL(&lookMux); }
 
-// Blocking little show, used only where nothing else needs to run.
+// Show something for a moment and wait for it (the UI task does the drawing).
 void showFor(Pattern p, uint8_t r, uint8_t g, uint8_t b, uint16_t period, unsigned long ms) {
   flash(p, r, g, b, period, ms);
-  while (millis() < overlayUntil) { render(); delay(15); }
+  delay(ms);
 }
 
 Pattern parsePattern(const String &s) {
@@ -131,7 +154,7 @@ Pattern parsePattern(const String &s) {
 }
 
 // ===================== settings / setup portal =====================
-void factoryReset() {
+void factoryReset() {   // runs in the UI task, so it drives the LED itself
   setRGB(0, 0, 255);
   prefs.clear();
   WiFiManager wm;
@@ -151,6 +174,8 @@ void loadPrefs() {
   channel = prefs.getString("chan", "stable");
 }
 
+bool linkLooksRight(const String &u);
+
 void startWifi() {
   WiFiManager wm;
   char ledBuf[6]; snprintf(ledBuf, sizeof ledBuf, "%d", ledPin);
@@ -160,12 +185,26 @@ void startWifi() {
   WiFiManagerParameter pChan("chan", "Update channel (stable, or test on the spare board)", channel.c_str(), 8);
   wm.addParameter(&pUrl); wm.addParameter(&pLed); wm.addParameter(&pSwap); wm.addParameter(&pChan);
   wm.setTitle("Bat Signal");
-  wm.setAPCallback([](WiFiManager *) { setRGB(0, 0, 60); });   // dim blue = setup mode
+  wm.setAPCallback([](WiFiManager *) { setLook({ P_SOLID, 0, 0, 60, 3000 }); });   // dim blue = setup mode
   wm.setConnectTimeout(30);
-  wm.setConfigPortalTimeout(600);   // power cut + router slow to boot: give up, reboot, try again
+  wm.setConfigPortalTimeout(600);
 
-  bool needPortal = !relayUrl.startsWith("https://");
-  bool ok = needPortal ? wm.startConfigPortal("BatSignal-Setup") : wm.autoConnect("BatSignal-Setup");
+  // The setup hotspot only opens for a board that has never been set up (or was
+  // reset with a 12 s hold). A set-up board whose router is down just keeps
+  // trying in the background: it must not broadcast a hotspot that anyone
+  // nearby could use to change its settings, and it must not reboot while a
+  // fresh update is on probation (a reboot then counts as a failed update).
+  bool configured = linkLooksRight(relayUrl) && wm.getWiFiIsSaved();
+  bool ok;
+  if (configured) {
+    WiFi.mode(WIFI_STA);
+    WiFi.begin();                     // saved network
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 30000) delay(100);
+    ok = true;                        // connected or not, carry on; loop() keeps re-dialling
+  } else {
+    ok = wm.startConfigPortal(SETUP_AP, SETUP_PASS);
+  }
 
   String u = pUrl.getValue(); u.trim();
   if (u.length()) { relayUrl = u; prefs.putString("url", u); }
@@ -176,12 +215,32 @@ void startWifi() {
   String ch = pChan.getValue(); ch.trim(); ch.toLowerCase();
   if (ch == "test" || ch == "stable") { channel = ch; prefs.putString("chan", ch); }
 
-  if (!ok || WiFi.status() != WL_CONNECTED || !relayUrl.startsWith("https://")) {
+  if (!ok || !linkLooksRight(relayUrl)) {   // portal timed out, or the link pasted was wrong
     delay(500);
     ESP.restart();
   }
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);
+  configTime(0, 0, "pool.ntp.org", "time.google.com");   // real time, for checking update certificates
+}
+
+// The board link must be the relay's https address with this box's ?d=<key>.
+bool linkLooksRight(const String &u) {
+  return u.startsWith("https://") && (u.indexOf("?d=") > 0 || u.indexOf("&d=") > 0);
+}
+
+// Router hiccup: auto-reconnect usually handles it; if it stalls, dial again.
+void keepWifi() {
+  if (WiFi.status() == WL_CONNECTED) { wifiLostAt = 0; return; }
+  unsigned long t = millis();
+  if (!wifiLostAt) wifiLostAt = t;
+  static unsigned long lastKick = 0;
+  if (t - wifiLostAt > 20000 && t - lastKick > WIFI_KICK_MS) {
+    lastKick = t;
+    Serial.println("Wi-Fi lost, re-dialling");
+    WiFi.disconnect();
+    WiFi.begin();
+  }
 }
 
 // ===================== relay =====================
@@ -192,6 +251,8 @@ String withParams(const String &extra) {
   if (extra.length()) u += "&" + extra;
   return u;
 }
+
+bool wrongLink = false;   // the relay doesn't know this box's key: pasted the wrong link?
 
 // Returns true if the relay answered with a valid status.
 bool relayCall(const String &extra) {
@@ -226,6 +287,7 @@ bool relayCall(const String &extra) {
       otaNow = true;
     } else if (line.startsWith("ERR")) {
       Serial.println(line);
+      if (line.indexOf("unknown device") >= 0) wrongLink = true;
     }
   }
   return good;
@@ -233,23 +295,34 @@ bool relayCall(const String &extra) {
 
 void markHealthy() {
   online = true;
+  wrongLink = false;
   lastOk = millis();
-  look = serverLook;
+  setLook(serverLook);
   if (pendingVerify) {
     esp_ota_mark_app_valid_cancel_rollback();
     pendingVerify = false;
     prefs.remove("tryVer");
+    prefs.remove("badVer"); prefs.remove("badCnt");
     Serial.println("New firmware confirmed healthy.");
     showFor(P_RAINBOW, 0, 0, 0, 1500, 1500);   // little celebration after an update
   }
 }
 
 void poll() {
-  if (pendingPress.length()) {
-    if (relayCall("press=" + pendingPress)) {
-      pendingPress = "";
+  portENTER_CRITICAL(&pressMux);
+  int kind = pendingKind; uint32_t id = pressId;
+  portEXIT_CRITICAL(&pressMux);
+
+  if (kind) {
+    String q = String("press=") + (kind == 2 ? "long" : "short") + "&pid=" + String(id);
+    if (relayCall(q)) {
+      portENTER_CRITICAL(&pressMux);
+      if (pressId == id) pendingKind = 0;   // a newer press arrived meanwhile? keep that one
+      portEXIT_CRITICAL(&pressMux);
+      if (pendingKind == 0) prefs.remove("pend");
       markHealthy();
-      flash(P_BLINK, look.r ? look.r : 255, look.g ? look.g : 255, look.b ? look.b : 255, 300, 1500);
+      flash(P_BLINK, serverLook.r ? serverLook.r : 255, serverLook.g ? serverLook.g : 255,
+            serverLook.b ? serverLook.b : 255, 300, 1500);   // "got it" in the new status colour
     } else {
       online = false;
       flash(P_BLINK, 255, 0, 0, 250, 1500);   // red blinks: couldn't send, will keep trying
@@ -258,6 +331,15 @@ void poll() {
   }
   if (relayCall("")) markHealthy();
   else online = false;
+}
+
+// Called from the button task.
+void queuePress(bool isLong) {
+  portENTER_CRITICAL(&pressMux);
+  if (!(pendingKind == 2 && !isLong)) pendingKind = isLong ? 2 : 1;   // never downgrade a waiting long press
+  pressId = esp_random();
+  sendNow = true;
+  portEXIT_CRITICAL(&pressMux);
 }
 
 // ===================== button =====================
@@ -280,12 +362,16 @@ void handleButton() {
   if (!down && wasDown) {
     unsigned long held = t - pressStart;
     if (held >= 40 && held < RESET_HOLD_MS) {
-      pendingPress = held >= LONG_PRESS_MS ? "long" : "short";
+      queuePress(held >= LONG_PRESS_MS);
       flash(P_SPARKLE, 255, 220, 160, 0, 60000);   // "sending..." until the relay answers
-      lastPoll = 0;                                 // send right away
     }
   }
   wasDown = down;
+}
+
+// Button + light, every 15 ms, on the other core from Wi-Fi work.
+void uiTask(void *) {
+  for (;;) { handleButton(); render(); vTaskDelay(pdMS_TO_TICKS(15)); }
 }
 
 // ===================== over-the-air updates =====================
@@ -314,20 +400,23 @@ void checkForUpdate() {
   long newVer = v.substring(0, sp < 0 ? v.length() : sp).toInt();
   String md5 = sp < 0 ? "" : v.substring(sp + 1); md5.trim();
   long badVer = prefs.getLong("badVer", 0);
-  Serial.printf("OTA: running %d, offered %ld (skipping %ld)\n", FW_VERSION, newVer, badVer);
-  if (newVer <= FW_VERSION || newVer == badVer || md5.length() != 32) return;
+  int badCnt = prefs.getInt("badCnt", 0);
+  Serial.printf("OTA: running %d, offered %ld (v%ld failed %d times)\n", FW_VERSION, newVer, badVer, badCnt);
+  if (newVer <= FW_VERSION || md5.length() != 32) return;
+  if (newVer == badVer && badCnt >= MAX_UPDATE_TRIES) return;   // tried and rolled back too often
 
   WiFiClientSecure c2; HTTPClient h2;
   if (!httpsGet(h2, c2, otaBase() + "batsignal.bin")) return;
   int len = h2.getSize();
   if (len <= 0 || !Update.begin(len)) { Serial.println("OTA: no room"); h2.end(); return; }
   Update.setMD5(md5.c_str());
-  setRGB(120, 0, 255);   // purple while updating
+  flash(P_BREATHE, 120, 0, 255, 1500, 120000);   // purple while updating
   size_t written = Update.writeStream(*h2.getStreamPtr());
   h2.end();
   if (written != (size_t)len || !Update.end(true)) {
     Serial.printf("OTA failed: %s\n", Update.errorString());
     Update.abort();
+    clearFlash();
     return;
   }
   prefs.putLong("tryVer", newVer);
@@ -345,11 +434,17 @@ void checkUpdateState() {
     pendingVerify = true;
     Serial.println("New firmware on probation.");
   }
+  // We're the old version again but an update was installed: it rolled back.
+  // Count it; after MAX_UPDATE_TRIES the version is skipped for good. (A
+  // rollback can also be bad luck, e.g. the router was down right after the
+  // update, so it gets a couple more chances on later days.)
   long tryVer = prefs.getLong("tryVer", 0);
   if (!pendingVerify && tryVer > FW_VERSION) {
+    int cnt = prefs.getLong("badVer", 0) == tryVer ? prefs.getInt("badCnt", 0) : 0;
     prefs.putLong("badVer", tryVer);
+    prefs.putInt("badCnt", cnt + 1);
     prefs.remove("tryVer");
-    Serial.printf("Version %ld failed and was rolled back; it will be skipped.\n", tryVer);
+    Serial.printf("Version %ld rolled back (%d time(s)).\n", tryVer, cnt + 1);
   }
 }
 
@@ -363,21 +458,33 @@ void setup() {
   bootMs = millis();
   checkUpdateState();
 
+  // A press that hadn't been delivered before a restart is still owed.
+  int pend = prefs.getInt("pend", 0);
+  if (pend == 1 || pend == 2) { pendingKind = pend; pressId = esp_random(); }
+
+  xTaskCreatePinnedToCore(uiTask, "ui", 4096, nullptr, 2, nullptr, 0);   // Arduino loop runs on core 1
   startWifi();
-  showFor(P_BREATHE, 255, 140, 0, 1200, 1200);   // amber hello: connected
+  if (WiFi.status() == WL_CONNECTED) showFor(P_BREATHE, 255, 140, 0, 1200, 1200);   // amber hello: connected
   Serial.printf("Bat Signal v%d ready, channel %s\n", FW_VERSION, channel.c_str());
   lastOk = millis();
 }
 
 void loop() {
-  handleButton();
+  keepWifi();
   unsigned long t = millis();
 
-  if (lastPoll == 0 || t - lastPoll >= (pendingPress.length() ? 4000UL : POLL_MS)) {
+  // Remember an undelivered press across restarts.
+  static int savedPend = -1;
+  int kindNow = pendingKind;
+  if (kindNow != savedPend) { if (kindNow) prefs.putInt("pend", kindNow); else prefs.remove("pend"); savedPend = kindNow; }
+
+  if (sendNow || lastPoll == 0 || t - lastPoll >= (kindNow ? 4000UL : POLL_MS)) {
+    sendNow = false;
     lastPoll = t ? t : 1;
     poll();
   }
-  if (!online && pendingPress.length() == 0) look = { P_BLINK, 40, 0, 0, 4000 };   // slow dim red: can't reach home base
+  if (wrongLink) setLook({ P_BLINK, 255, 0, 160, 1000 });                  // magenta blink: wrong board link
+  else if (!online && !pendingKind) setLook({ P_BLINK, 40, 0, 0, 4000 });   // slow dim red: can't reach home base
 
   if (pendingVerify && t - bootMs > VERIFY_MS) {
     Serial.println("New firmware never reached the relay. Rolling back.");
@@ -387,8 +494,9 @@ void loop() {
     otaNow = false; otaCheckedOnce = true; lastOtaCheck = t;
     checkForUpdate();
   }
-  if (t - lastOk > OFFLINE_REBOOT_MS) ESP.restart();   // stuck offline: a fresh start usually fixes it
+  // Stuck offline for a long time: a fresh start usually fixes it. Not while a
+  // new update is on probation (that path has its own 5-minute rollback).
+  if (!pendingVerify && t - lastOk > OFFLINE_REBOOT_MS) ESP.restart();
 
-  render();
-  delay(15);
+  delay(20);
 }

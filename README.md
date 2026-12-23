@@ -30,7 +30,8 @@ A small white box sits at a friend's home with one button and one status light. 
 ```
 
 - One firmware for both boxes. The link pasted during setup carries a device key, and the relay decides what a press means and what the light shows. New light patterns or seasonal modes can usually be done from the relay or the control page's **Light override** without touching the firmware.
-- The board polls every 15 s. A press is sent immediately; if it fails the light blinks red and it keeps retrying.
+- The board polls every 15 s. A press is sent immediately; if it fails the light blinks red and it keeps retrying every few seconds, even across a restart. Each press carries an id so the relay can ignore a retried duplicate.
+- The button and light run in their own task, so presses are caught even while the board is mid-request.
 
 ### The light
 
@@ -47,6 +48,7 @@ A small white box sits at a friend's home with one button and one status light. 
 | | breathing green | the time is agreed |
 | | rainbow (10 min) | puzzle finished, celebrate |
 | Both | slow dim red blink | can't reach the internet |
+| | magenta blink | the relay doesn't recognise this box: wrong board link pasted |
 | | dim blue | setup hotspot is open |
 | | purple | installing an update |
 
@@ -82,9 +84,12 @@ The first upload must be over USB; every later update comes over the internet.
 ### 3. Wi-Fi at the recipient's home
 
 1. Plug the box in. The light glows dim blue.
-2. On your phone, join the **BatSignal-Setup** Wi-Fi, and the setup page opens (or browse to 192.168.4.1).
+2. On your phone, join the **BatSignal-Setup** Wi-Fi (password `batsignal`), and the setup page opens (or browse to 192.168.4.1).
 3. Pick their home Wi-Fi and enter its password, then paste that box's **board link** from the control page. Leave the LED pin at 48 (try 38 if the light stays dark) and the update channel at `stable`.
 4. An amber glow means it's connected. Press the button and check your email.
+5. **Check it's the right box:** on the control page, the right gift should say *board online*, and the email subject should name the right person. Pasting the other box's link is the one setup mistake that would swap the two gifts.
+
+The hotspot only opens on a box that hasn't been set up yet (or after a 12-second hold). If the home router is down, a set-up box quietly keeps retrying instead of opening a hotspot.
 
 The spare board: give it either board link (presses will act like that gift, which is handy for testing) and set its update channel to `test`.
 
@@ -94,7 +99,7 @@ The spare board: give it either board link (presses will act like that gift, whi
 2. Test on the spare board: in GitHub, **Actions → firmware → Run workflow** (with *publish to test* ticked). Then power-cycle the spare board; it checks 2 minutes after boot. (The *Firmware* buttons on the control page also work: each board only ever looks at its own channel, so asking the real boxes to check is harmless.)
 3. Happy with it? On GitHub, **Releases → Draft a new release**, create a tag such as `v2`, and publish. The workflow builds it and attaches the files; both gift boxes install it within a day. (Mark it as the latest release, not a pre-release.)
 
-Safety nets: the download only comes from this repo's GitHub releases, over HTTPS with certificate checks and an MD5 check. A new version must reach the relay within 5 minutes of starting, or the board rolls back to the previous version and skips that version from then on. A crash at boot also triggers the rollback.
+Safety nets: the download only comes from this repo's GitHub releases, over HTTPS with certificate checks and an MD5 check. A new version must reach the relay within 5 minutes of starting, or the board rolls back to the previous version. A crash at boot also triggers the rollback. A version that rolls back 3 times (once a day at most) is skipped for good.
 
 ## Enclosure (no soldering)
 
