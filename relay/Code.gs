@@ -449,7 +449,8 @@ function sendPuzzleLetter_(rec) {
   const s = rec.state, P = PuzzleRules, caseNo = Math.max(s.next, 1);   // real cases count from 1; case 0 is the warm-up
   const L = s.ready ? ['You kept a week going. Claim your reward', 'Seven days, and the square held. Something is waiting for you.', 'Claim it']
     : s.today ? [`Case ${caseNo - 1} is already closed`, `One case a day. You scored ${s.today.total} today. A fresh one unlocks tomorrow.`, 'See today\'s result']
-    : P.allPlayed(s) ? ['No new case today', 'Every case so far is closed. More are being made.', 'Open the page']
+    : P.allPlayed(s) ? ['No new case today', 'Every case so far is closed. More are being made. Your week is on hold, not lost.', 'Open the page']
+    : s.carry ? ['Your case is still open', 'You started it before midnight, so it counts for today. Pick up where you left off.', 'Open your case']
     : P.tutorialDone(s) ? [`Case ${caseNo} is ready`, 'Nine words, two sets of parents, one kid who does not belong. Fresh off the press.', 'Open today\'s puzzle']
     : ['Your first case is ready', 'A guide walks you through a warm-up first, then you get the real one.', 'Open today\'s puzzle'];
   mail_('puzzle', L[0], L[1], [[L[2], links_().puzzle.portal]]);

@@ -484,6 +484,8 @@ var PuzzleRules = (() => {
     // points earned in this run
     free: null,
     // a case opened from the tester panel: does not count
+    carry: false,
+    // today's case was started yesterday and carried over midnight
     mid: null,
     // today's half-played case, { day, g }, so a closed tab can pick it up
     at: 0
@@ -506,15 +508,22 @@ var PuzzleRules = (() => {
   function solveToday(s, result) {
     if (s.today) return s;
     const run = [...s.run, "S"];
-    return { ...s, today: result, mid: null, next: s.next + 1, run, points: s.points + result.total, ready: s.ready || earned(run) };
+    return { ...s, today: result, mid: null, carry: false, next: s.next + 1, run, points: s.points + result.total, ready: s.ready || earned(run) };
   }
+  var begun = (s) => {
+    const g = s.mid && s.mid.day === s.day ? s.mid.g : null;
+    if (!g || !FAMILIES[g.ci]) return false;
+    return g.phase > 0 || g.checks > 0 || (g.bank || []).length < 9 - FAMILIES[g.ci].given.length;
+  };
   function nextDay(s) {
     let { run, ready } = s;
-    if (!s.today && run.length && !ready) {
+    const carry = !s.today && s.pressed && !s.carry && begun(s);
+    if (!s.today && !carry && !allPlayed(s) && run.length && !ready) {
       run = [...run, "M"];
       ready = earned(run);
     }
-    return { ...s, day: s.day + 1, pressed: false, today: null, free: null, mid: null, run, ready, stage: "home" };
+    const day = s.day + 1;
+    return { ...s, day, pressed: carry, carry, today: null, free: null, mid: carry ? { ...s.mid, day } : null, run, ready, stage: "home" };
   }
   function redeem(s, choice) {
     return { ...s, ready: false, run: [], points: 0, rewards: [...s.rewards, { choice, day: s.day }], stage: "redeemed" };
