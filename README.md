@@ -57,7 +57,8 @@ The colours live in `LOOKS`, `juiceLook_` and `puzzleLook_` in `relay/Code.gs`; 
 
 - **Short press**: request (juice / summons).
 - **Long press (1.2 s, you'll see a white double flash)**: the variant: *make it a double* / *puzzle emergency*. Pressing again while a request is open upgrades it.
-- **Hold 12 s**: forget Wi-Fi and settings and reopen the setup hotspot (the light flickers blue from 5 s on as a warning).
+- **Hold 12 s, then let go** (light turns solid blue at 12 s): forget the Wi-Fi only and reopen the setup hotspot. The box keeps its link, so at a new home only the Wi-Fi needs entering.
+- **Hold 30 s** (light blinks red from 22 s): forget everything, link included.
 
 ## Setup
 
@@ -91,7 +92,7 @@ The first upload must be over USB; every later update comes over the internet.
 4. An amber glow means it's connected. Press the button and check your email.
 5. **Check it's the right box:** on the control page, the right gift should say *board online*, and the email subject should name the right person. Pasting the other box's link is the one setup mistake that would swap the two gifts.
 
-The hotspot only opens on a box that hasn't been set up yet (or after a 12-second hold). If the home router is down, a set-up box quietly keeps retrying instead of opening a hotspot.
+The hotspot only opens on a box that hasn't been set up yet (or after a 12-second hold, which keeps its link). If the home router is down, a set-up box quietly keeps retrying instead of opening a hotspot.
 
 The spare board: give it either board link (presses will act like that gift, which is handy for testing) and set its update channel to `test`.
 

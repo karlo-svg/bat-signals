@@ -8,7 +8,8 @@
   Button (the on-board BOOT button, GPIO0):
     short press          send a request ("juice please" / "puzzle time")
     long press (1.2 s+)  send the variant ("make it a double" / "puzzle emergency")
-    hold 12 s            forget Wi-Fi and settings, reopen the setup hotspot
+    hold 12 s, let go    forget the Wi-Fi only, reopen the setup hotspot (link kept)
+    hold 30 s            forget everything, link included
 
   The button and the light run in their own task, so a press is never missed
   while the board is busy talking to the internet.
@@ -38,11 +39,12 @@
 #include "certs.h"
 
 // ---------------- settings ----------------
-#define FW_VERSION 1                       // bump for every release
+#define FW_VERSION 2                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
-const unsigned long RESET_HOLD_MS  = 12000;
+const unsigned long RESET_HOLD_MS  = 12000;   // let go after 12 s: forget the Wi-Fi only (keeps the link)
+const unsigned long WIPE_HOLD_MS   = 30000;   // keep holding to 30 s: forget everything
 const unsigned long POLL_MS        = 15UL * 1000;
 const unsigned long OTA_EVERY_MS   = 24UL * 60 * 60 * 1000;
 const unsigned long OTA_FIRST_MS   = 2UL * 60 * 1000;
@@ -154,12 +156,24 @@ Pattern parsePattern(const String &s) {
 }
 
 // ===================== settings / setup portal =====================
-void factoryReset() {   // runs in the UI task, so it drives the LED itself
+// New home: forget the Wi-Fi and reopen BatSignal-Setup. The box keeps its link (and LED
+// settings), so at the new home only the Wi-Fi needs entering. A press waiting from the old
+// network is dropped, so it can't fire on the new one.
+void wifiReset() {   // runs in the UI task, so it drives the LED itself
   setRGB(0, 0, 255);
-  prefs.clear();
+  prefs.remove("pend");
   WiFiManager wm;
   wm.resetSettings();
   delay(1000);
+  ESP.restart();
+}
+
+void factoryReset() {   // everything, link included: only after a 30 s hold
+  setRGB(255, 0, 0);
+  prefs.clear();
+  WiFiManager wm;
+  wm.resetSettings();
+  delay(1500);
   ESP.restart();
 }
 
@@ -189,8 +203,8 @@ void startWifi() {
   wm.setConnectTimeout(30);
   wm.setConfigPortalTimeout(600);
 
-  // The setup hotspot only opens for a board that has never been set up (or was
-  // reset with a 12 s hold). A set-up board whose router is down just keeps
+  // The setup hotspot only opens for a board that has never been set up (or had its
+  // Wi-Fi forgotten with a 12 s hold; the saved link is filled in on the form). A set-up board whose router is down just keeps
   // trying in the background: it must not broadcast a hotspot that anyone
   // nearby could use to change its settings, and it must not reboot while a
   // fresh update is on probation (a reboot then counts as a failed update).
@@ -352,18 +366,22 @@ void handleButton() {
   if (down && !wasDown) { pressStart = t; longCue = false; }
   if (down) {
     unsigned long held = t - pressStart;
-    if (held > RESET_HOLD_MS) factoryReset();
+    if (held > WIPE_HOLD_MS) factoryReset();
     if (held > LONG_PRESS_MS && !longCue) {   // "you've got a double": quick double flash
       longCue = true;
       flash(P_BLINK, 255, 255, 255, 220, 440);
     }
-    if (held > 5000) flash(P_BLINK, 0, 0, 255, 400, 200);   // keep holding = getting into reset territory
+    if (held > RESET_HOLD_MS + 10000) flash(P_BLINK, 255, 0, 0, 300, 200);    // nearly 30 s: let go now or it forgets the link too
+    else if (held > RESET_HOLD_MS) flash(P_SOLID, 0, 0, 255, 400, 200);    // past 12 s: let go = new Wi-Fi
+    else if (held > 5000) flash(P_BLINK, 0, 0, 255, 400, 200);   // keep holding = getting into reset territory
   }
   if (!down && wasDown) {
     unsigned long held = t - pressStart;
     if (held >= 40 && held < RESET_HOLD_MS) {
       queuePress(held >= LONG_PRESS_MS);
       flash(P_SPARKLE, 255, 220, 160, 0, 60000);   // "sending..." until the relay answers
+    } else if (held >= RESET_HOLD_MS) {
+      wifiReset();
     }
   }
   wasDown = down;
