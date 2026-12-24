@@ -40,6 +40,10 @@
     <div class="tiny" id="tDay" style="margin-top:2px"></div>
     <div class="grid2" style="margin-top:8px"><button class="b" id="tNext" style="background:#1a1400;color:#ffe14d">Go to tomorrow</button><button class="b" id="tBack" style="background:#fff6b8;color:#1a1400">Back to real today</button></div>
   </div>
+  <div class="card hidden" id="devWarn" style="background:#3a1d22;color:#ffd6db;border:0">
+    <b>⚠️ Links aren't public yet.</b>
+    <div class="tiny" style="margin-top:4px">They end in /dev, which only works for you: boards and emails can't use them. Open ⚙️ Setup and paste the Web app URL from Deploy (it ends in /exec).</div>
+  </div>
   <div class="tabs">
     <button data-tab="juice" class="on">🍊 <span id="nJ">Juice</span><span id="aJ"></span></button>
     <button data-tab="puzzle">🧩 <span id="nP">Puzzle</span><span id="aP"></span></button>
@@ -69,14 +73,17 @@
 
   <section id="tab-setup" class="hidden">
     <div class="card">
-      <h2>Names & emails</h2>
+      <h2>Web app address</h2>
+      <div class="tiny muted">From Deploy → Manage deployments → Web app URL. It ends in <b>/exec</b>. Every link and email uses it. In the test copy, paste the test copy's own address.</div>
+      <input id="wURL" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+      <h2 style="margin-top:18px">Names & emails</h2>
       <div class="tiny muted">Kept in the script's private settings, never in the public code. Swap the test addresses for the real ones before you hand the gifts over.</div>
       <label>Your name</label><input id="nK">
       <label>Your alert email (blank = this Google account)</label><input id="eK" type="email" autocomplete="off">
-      <label>Juice recipient's name</label><input id="nJu">
-      <label>Juice recipient's email</label><input id="eJ" type="email" autocomplete="off">
-      <label>Puzzle recipient's name</label><input id="nPu">
-      <label>Puzzle recipient's email</label><input id="eP" type="email" autocomplete="off">
+      <label>🍊 JuiceTracker: who gets the juice box (name)</label><input id="nJu">
+      <label>🍊 JuiceTracker: their email</label><input id="eJ" type="email" autocomplete="off">
+      <label>🧩 Pun-nett Square: who gets the puzzle box (name)</label><input id="nPu">
+      <label>🧩 Pun-nett Square: their email</label><input id="eP" type="email" autocomplete="off">
       <label>Time zone (when "midnight" happens)</label><input id="tz">
       <button class="b go" id="sSave">Save</button>
       <div class="grid2" style="margin-top:8px"><button class="b" data-mail="juice">Test email: juice</button><button class="b" data-mail="puzzle">Test email: puzzle</button></div>
@@ -163,12 +170,14 @@
       $('#nK').value = C.names.karlo; $('#nJu').value = C.names.juice; $('#nPu').value = C.names.puzzle;
       $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz;
     }
+    $('#devWarn').classList.toggle('hidden', v.linksOk);
+    if (document.activeElement !== $('#wURL')) $('#wURL').value = v.webapp;
     $('#testBar').classList.toggle('hidden', !v.canTime);
     $('#tDay').textContent = `Pretend date: ${v.today}` + (v.shiftDays ? ` (${v.shiftDays} day${v.shiftDays === 1 ? '' : 's'} ahead)` : ' (real today)') + '. Nothing here touches the real gifts.';
     $('#quota').textContent = `Emails left today: ${v.mailLeft} · today is ${v.today} (${C.tz})`;
     const L = v.links;
     $('#links').innerHTML = '<h2>🔗 Links</h2><div class="tiny muted">Tap a link to copy it.</div>' + ['juice', 'puzzle'].map(g =>
-      `<div style="margin-top:10px"><b>${g === 'juice' ? '🍊' : '🧩'} ${esc(C.names[g])}</b>
+      `<div style="margin-top:10px"><b>${g === 'juice' ? '🍊 JuiceTracker' : '🧩 Pun-nett Square'}: ${esc(C.names[g])}</b>
        <div class="tiny" style="margin-top:6px">Their page (emails link here too):</div><div class="link" data-copy="${esc(L[g].portal)}">${esc(L[g].portal)}</div>
        <div class="tiny" style="margin-top:6px">Box link (paste into BatSignal-Setup on THIS gift's box):</div><div class="link" data-copy="${esc(L[g].device)}">${esc(L[g].device)}</div></div>`).join('');
   }
@@ -188,7 +197,7 @@
 
   $('#sSave').onclick = e => admin(e.target, 'adminSettings', {
     names: { karlo: $('#nK').value, juice: $('#nJu').value, puzzle: $('#nPu').value },
-    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value }, 'Saved');
+    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value }, 'Saved');
   document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => admin(b, 'adminTestMail', { to: b.dataset.mail }, 'Sent (if that address is set)'));
   $('#links').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
   $('#oSet').onclick = e => { const n = parseInt($('#oCol').value.slice(1), 16);

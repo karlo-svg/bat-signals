@@ -93,6 +93,7 @@ function makeTestCopy() {
 function testing_() { return prop_('TEST_COPY') === '1' || prop_('PREVIEW') === '1'; }
 
 function showLinks() {
+  if (!linksOk_()) Logger.log('⚠️ These links end in /dev and only work for you. Paste the Web app URL from Deploy into the control page (Setup → Web app address), then run showLinks again.');
   if (prop_('TEST_COPY') === '1') Logger.log('🧪 TEST COPY: these links are for testing only, never for the real recipients.');
   const L = links_();
   Logger.log('Karlo, control page (bookmark it): ' + L.admin);
@@ -471,6 +472,12 @@ function adminApi_(action, a) {
       if (a.emails && k in a.emails) cfg.emails[k] = String(a.emails[k] || '').trim().slice(0, 200);
     });
     if (a.tz) cfg.tz = String(a.tz).slice(0, 60);
+    if (a.webapp != null && String(a.webapp).trim()) {
+      const w = webAppUrl_(a.webapp);
+      if (!w) throw new Error('That isn\'t a web app address. Copy the Web app URL from Deploy → Manage deployments (it ends in /exec).');
+      if (w.dev) throw new Error('That is the /dev test address, which only works for you. Use the Web app URL ending in /exec.');
+      setProps_({ WEBAPP_URL: w.url });
+    }
     save(cfg);
   } else if (action === 'adminOverride') {
     const g = a.gift; if (GIFTS.indexOf(g) < 0) throw new Error('Which gift?');
@@ -494,7 +501,7 @@ function adminApi_(action, a) {
 
   const cache = CacheService.getScriptCache();
   const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), today: today_(),
-               test: prop_('TEST_COPY') === '1', canTime: testing_(), shiftDays: Math.round(Number(prop_('CLOCK_SHIFT_MS') || 0) / 86400000) };
+               webapp: prop_('WEBAPP_URL') || '', linksOk: linksOk_(), test: prop_('TEST_COPY') === '1', canTime: testing_(), shiftDays: Math.round(Number(prop_('CLOCK_SHIFT_MS') || 0) / 86400000) };
   GIFTS.forEach(g => {
     let cur = current_(g);
     if (cur.rolled) cur = { rec: change_(g, () => ({ save: true })) };
@@ -527,9 +534,26 @@ function dayIndex_(a, b) {
 }
 function who_(g) { return getConfig_().names[g]; }
 
+/**
+ * The web app's public address. Apps Script often reports the editor-only /dev address (and on a
+ * Workspace account a /a/<domain>/ form), which boards and signed-out people can't open. So the
+ * /exec address from Deploy is saved on the control page (Script Properties, never in this code).
+ */
+function webAppUrl_(u) {
+  const m = String(u || '').trim().match(/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/|a\/macros\/[^/]+\/|macros\/)*(?:macros\/)?s\/([A-Za-z0-9_-]{20,})\/(exec|dev)\b/);
+  return m ? { url: `https://script.google.com/macros/s/${m[1]}/${m[2]}`, dev: m[2] === 'dev' } : null;
+}
+function baseUrl_() {
+  const saved = prop_('WEBAPP_URL');
+  if (saved) return saved;
+  const auto = webAppUrl_(ScriptApp.getService().getUrl());
+  return auto ? auto.url : String(ScriptApp.getService().getUrl() || '');
+}
+function linksOk_() { return /\/exec$/.test(baseUrl_()); }
+
 function links_() {
   const k = getKeys_();
-  const url = ScriptApp.getService().getUrl();
+  const url = baseUrl_();
   const out = { admin: `${url}?p=admin&t=${k.admin}` };
   GIFTS.forEach(g => out[g] = { portal: `${url}?p=${g}&t=${k['portal_' + g]}`, desk: `${url}?p=${g}&t=${k.admin}`, device: `${url}?d=${k['device_' + g]}` });
   return out;

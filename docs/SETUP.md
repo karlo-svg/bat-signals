@@ -25,9 +25,9 @@ About 30 minutes the first time. You need: a Google account, Chrome on a compute
 
 4. Press **Ctrl+S** (Cmd+S on a Mac) to save all.
 5. In the function menu at the top (next to *Debug*), choose **setup** and click **Run**. Google asks for permission: **Review permissions** → pick your account → **Advanced** → **Go to Bat Signals (unsafe)** → **Allow**. (It's "unsafe" only because you wrote it yourself and Google hasn't reviewed it.)
-6. **Deploy → New deployment**. Click the ⚙️ next to *Select type* → **Web app**. Set *Execute as* **Me** and *Who has access* **Anyone**. Click **Deploy** and copy the **Web app URL**. "Anyone" is what lets the recipients open their pages without signing in to anything.
-7. Choose **showLinks** in the function menu, click **Run**, and open the **Execution log** at the bottom. It lists the control page, each person's page, and each board link. Open the **control page** link on your phone and bookmark it.
-8. On the control page, tab **⚙️ Setup**: type the names and the three email addresses, tap **Save**, then tap each **Test email** button and check the inboxes (look in spam the first time).
+6. **Deploy → New deployment**. Click the ⚙️ next to *Select type* → **Web app**. Set *Execute as* **Me** and *Who has access* **Anyone**. Click **Deploy** and copy the **Web app URL** (it ends in **/exec**). "Anyone" is what lets the recipients and the boxes reach it without signing in. On a Google Workspace account, if *Anyone* isn't offered, your Workspace admin settings are blocking public web apps.
+7. Choose **showLinks** in the function menu, click **Run**, and open the **Execution log** at the bottom. Open the **control page** link (it may end in /dev at this point; that's fine for you, signed in).
+8. On the control page, tab **⚙️ Setup**: paste the **/exec Web app URL** from step 6 into **Web app address**. This is what makes every link and email public; until it's saved, a red warning shows at the top. Then type the names and the three email addresses (each one sits under its gift: 🍊 JuiceTracker or 🧩 Pun-nett Square), tap **Save**, then tap each **Test email** button and check the inboxes (look in spam the first time). The links in the 🔗 Links card now end in /exec: bookmark the control page link from there on your phone.
 9. Open each person's page link once on your phone to check it loads.
 
 **If you change the code later:** paste the changed file, save, then **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy**. That keeps every link the same. (A *New deployment* would make new links.)
@@ -58,8 +58,8 @@ A second, separate copy for trying things without touching the real gifts. It ha
 2. In the live project, click ⓘ **Overview** on the left, then the **Make a copy** icon (two pages) at the top right. The copy opens in a new tab; rename it **Bat Signals TEST**.
 3. In the **copy**, choose **makeTestCopy** in the function menu and click **Run** (approve permissions again). It wipes anything carried over from the live project and gives the copy new links. It refuses to run in the live project.
 4. In the copy: **Deploy → New deployment → Web app**, Execute as **Me**, access **Anyone**, Deploy.
-5. Run **showLinks** in the copy. Bookmark its control page separately (it says 🧪 TEST COPY at the top).
-6. In the copy's ⚙️ Setup, put your own addresses in all three email boxes.
+5. Run **showLinks** in the copy and open its control page (it says 🧪 TEST COPY at the top).
+6. In the copy's ⚙️ Setup, paste **the copy's own** /exec Web app URL from step 4 (not the live one), and put your own addresses in all three email boxes. Save, then bookmark the copy's control page from its 🔗 Links card.
 
 What the test copy's control page adds:
 - **Go to tomorrow** / **Back to real today**: jump the pretend calendar a day at a time (midnight roll-over, the puzzle week, the juice streak).
