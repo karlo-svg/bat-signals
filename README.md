@@ -41,7 +41,7 @@ A small white box sits at a friend's home with one button and one status light. 
 | | solid amber | order received, waiting on the juicer |
 | | breathing amber | being made |
 | | breathing blue / solid blue | waiting on groceries / groceries bought |
-| | pulsing green (20 min) | juice is ready |
+| | pulsing green (5 min) | juice is ready |
 | Puzzle | solid amber (1 min) | press received |
 | | breathing blue | today's puzzle is waiting |
 | | breathing green | solved today |

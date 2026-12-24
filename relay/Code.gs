@@ -24,7 +24,7 @@ const ALERT_COOLDOWN_S = 60;
 const LED_CACHE_S = 45;   // any change clears it at once; this only paces the read quota
 const CHUNK = 8000;                 // Script Properties hold at most 9 KB per value
 const PRESS_AMBER_MS = 60 * 1000;   // puzzle light: amber for a minute after a press, then blue
-const READY_GREEN_MS = 20 * 60 * 1000;
+const READY_GREEN_MS = 5 * 60 * 1000;    // "your juice is ready" green: Karlo found 20 min too long (24 Dec)
 
 // Light looks: [pattern, r, g, b, periodMs]. Change colours here; boxes pick it up within ~20 s.
 const LOOKS = {
