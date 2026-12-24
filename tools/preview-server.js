@@ -54,7 +54,7 @@ const ctx = vm.createContext({
     sendEmail: m => { sent.push(m); console.log(`\n📧 ${m.subject}\n   ${m.body.split('\n')[0]}`); } },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'you@example.com' }) },
   ScriptApp: { getService: () => ({ getUrl: () => BASE }), getScriptId: () => scriptId },
-  ContentService: { createTextOutput: s => out(s, 'text/plain'), MimeType: { TEXT: 'text/plain' } },
+  ContentService: { createTextOutput: s => out(s, 'text/plain'), MimeType: { TEXT: 'text/plain', JSON: 'application/json' } },
   HtmlService: { createTemplateFromFile: template,
     createHtmlOutputFromFile: f => out(fs.readFileSync(path.join(RELAY, f + '.html'), 'utf8'), 'text/html'),   // throws if missing, like Apps Script
     createHtmlOutput: h => out(h, 'text/html') },
@@ -86,6 +86,22 @@ http.createServer((req, res) => {
       res.end(JSON.stringify(r));
     });
     return;
+  }
+  if (u.pathname === '/exec' && req.method === 'POST') {   // pages hosted outside Google (site/index.html)
+    let body = '';
+    req.on('data', c => body += c);
+    req.on('end', () => {
+      const o = ctx.doPost({ postData: { contents: body } });
+      res.writeHead(200, { 'Content-Type': o.mime, 'Access-Control-Allow-Origin': '*' });
+      res.end(o.content);
+    });
+    return;
+  }
+  if (u.pathname.startsWith('/site/')) {   // what GitHub Pages serves
+    const f = u.pathname === '/site/' ? 'site/index.html' : /^\/site\/Page_(juice|puzzle)\.html$/.test(u.pathname) ? 'relay' + u.pathname.slice(5) : null;
+    if (!f) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(require('fs').readFileSync(require('path').join(__dirname, '..', f)));
   }
   if (u.pathname === '/exec') {
     const o = ctx.doGet({ parameter: Object.fromEntries(u.searchParams) });

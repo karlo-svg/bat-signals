@@ -78,6 +78,9 @@
       <h2>Web app address</h2>
       <div class="tiny muted">From Deploy → Manage deployments → Web app URL. It ends in <b>/exec</b>. Every link and email uses it. In the test copy, paste the test copy's own address.</div>
       <input id="wURL" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+      <h2 style="margin-top:18px">Game pages address</h2>
+      <div class="tiny muted">Where the two game pages live outside Google (GitHub Pages), so they open even in a browser signed into several Google accounts. Blank = serve them from Google.</div>
+      <input id="wPages" type="url" autocomplete="off" placeholder="https://karlo-svg.github.io/bat-signals/">
       <h2 style="margin-top:18px">Names & emails</h2>
       <div class="tiny muted">Kept in the script's private settings, never in the public code. Swap the test addresses for the real ones before you hand the gifts over.</div>
       <label>Your name</label><input id="nK">
@@ -175,7 +178,7 @@
       $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz;
     }
     $('#devWarn').classList.toggle('hidden', v.linksOk);
-    if (!setupDirty) $('#wURL').value = v.webapp;
+    if (!setupDirty) { $('#wURL').value = v.webapp; $('#wPages').value = v.pages || ''; }
     $('#mailFails').innerHTML = v.mailFails && v.mailFails.length ? '<h2>⚠️ Email problems</h2>' + v.mailFails.map(f => `<div class="tiny">${esc(ago(f.at))}: to ${esc(f.to)}, "${esc(f.subject)}": ${esc(f.err)}</div>`).join('') : '';
     $('#mailFails').classList.toggle('hidden', !(v.mailFails && v.mailFails.length));
     $('#testBar').classList.toggle('hidden', !v.canTime);
@@ -204,7 +207,7 @@
   $('#tab-setup').addEventListener('input', e => { if (e.target.closest('.card') && e.target.closest('.card').querySelector('#sSave')) setupDirty = true; });
   $('#sSave').onclick = e => { setupDirty = false; admin(e.target, 'adminSettings', {
     names: { karlo: $('#nK').value, juice: $('#nJu').value, puzzle: $('#nPu').value },
-    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value }, 'Saved').catch(() => { setupDirty = true; }); };
+    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value, pages: $('#wPages').value }, 'Saved').catch(() => { setupDirty = true; }); };
   document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => admin(b, 'adminTestMail', { to: b.dataset.mail }, 'Sent. Check that inbox (and spam).'));
   $('#links').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
   $('#oSet').onclick = e => { const n = parseInt($('#oCol').value.slice(1), 16);

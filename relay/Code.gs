@@ -154,6 +154,23 @@ function doGet(e) {
   return note_('🦇 Nothing to see here.');
 }
 
+/**
+ * The same api, for game pages hosted outside Google (PAGES_URL, e.g. GitHub Pages).
+ * Pages served by Apps Script break with "Sorry, unable to open the file" in a browser signed
+ * into several Google accounts; a page hosted elsewhere calls here without any Google sign-in.
+ * Body (sent as text/plain, so no CORS preflight): {"token":..,"action":..,"args":{..}}
+ */
+function doPost(e) {
+  let res;
+  try {
+    const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    res = { result: api(b.token, b.action, b.args) };
+  } catch (err) {
+    res = { error: err.message };
+  }
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
 /** The finished game page if it has been added (Page_juice / Page_puzzle), otherwise the stand-in. */
 function pageFile_(g) {
   const name = 'Page_' + g;
@@ -309,6 +326,10 @@ function api(token, action, args) {
   if (!role) throw new Error('This link has expired. Ask Karlo for a new one!');
   args = args || {};
   if (role === 'admin' && String(action).indexOf('admin') === 0) return adminApi_(action, args);
+  if (action === 'emailDo') {
+    if (role !== 'admin' || args.p !== 'juice') throw new Error('That link only works from Karlo\'s email.');
+    return { msg: emailDo_(args) };
+  }
   const g = role === 'admin' ? args.gift : role;
   if (GIFTS.indexOf(g) < 0) throw new Error('Which gift?');
   const as = role === 'admin' ? 'karlo' : 'recipient';
@@ -377,6 +398,11 @@ function bootFor_(g, as) {
 
 function emailAction_(q, role) {
   if (role !== 'admin' || q.p !== 'juice') return note_('That link only works from Karlo\'s email.');
+  return note_(emailDo_(q), [['Open the juice desk', links_().juice.desk]]);
+}
+
+/** One-tap answers from Karlo's emails (start an order, count a juice). Returns what to tell him. */
+function emailDo_(q) {
   let msg = '';
   change_('juice', rec => {
     const s = rec.state, o = s.order;
@@ -392,7 +418,7 @@ function emailAction_(q, role) {
       else msg = 'Already counted.';
     } else msg = 'Unknown action.';
   });
-  return note_(msg, [['Open the juice desk', links_().juice.desk]]);
+  return msg;
 }
 
 // ------------------------------------------------------------------ emails
@@ -500,6 +526,14 @@ function adminApi_(action, a) {
       if (w.dev) throw new Error('That is the /dev test address, which only works for you. Use the Web app URL ending in /exec.');
       setProps_({ WEBAPP_URL: w.url });
     }
+    if (a.pages != null) {
+      const v = String(a.pages).trim();
+      if (!v) delProp_('PAGES_URL');
+      else {
+        if (!/^https:\/\/[^\s?#]+$/.test(v)) throw new Error('The game pages address should look like https://you.github.io/bat-signals/');
+        setProps_({ PAGES_URL: v.replace(/\/?$/, '/') });
+      }
+    }
     save(cfg);
   } else if (action === 'adminOverride') {
     const g = a.gift; if (GIFTS.indexOf(g) < 0) throw new Error('Which gift?');
@@ -528,7 +562,7 @@ function adminApi_(action, a) {
   const cache = CacheService.getScriptCache();
   const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), today: today_(),
                mailFails: JSON.parse(CacheService.getScriptCache().get('MAILFAIL') || '[]'),
-               webapp: prop_('WEBAPP_URL') || '', linksOk: linksOk_(), test: prop_('TEST_COPY') === '1', canTime: testing_(), shiftDays: Math.round(Number(prop_('CLOCK_SHIFT_MS') || 0) / 86400000) };
+               webapp: prop_('WEBAPP_URL') || '', pages: prop_('PAGES_URL') || '', linksOk: linksOk_(), test: prop_('TEST_COPY') === '1', canTime: testing_(), shiftDays: Math.round(Number(prop_('CLOCK_SHIFT_MS') || 0) / 86400000) };
   GIFTS.forEach(g => {
     let cur = current_(g);
     if (cur.rolled) cur = { rec: change_(g, () => ({ save: true })) };
@@ -583,7 +617,10 @@ function links_() {
   const k = getKeys_();
   const url = baseUrl_();
   const out = { admin: `${url}?p=admin&t=${k.admin}` };
-  GIFTS.forEach(g => out[g] = { portal: `${url}?p=${g}&t=${k['portal_' + g]}`, desk: `${url}?p=${g}&t=${k.admin}`, device: `${url}?d=${k['device_' + g]}` });
+  // Game pages: hosted outside Google when PAGES_URL is set (see doPost); the box always talks to Google.
+  const pages = prop_('PAGES_URL'), id = (url.match(/\/s\/([A-Za-z0-9_-]+)\/exec$/) || [])[1];
+  const page = (g, t) => pages && id ? `${pages}?r=${id}&p=${g}&t=${t}` : `${url}?p=${g}&t=${t}`;
+  GIFTS.forEach(g => out[g] = { portal: page(g, k['portal_' + g]), desk: page(g, k.admin), device: `${url}?d=${k['device_' + g]}` });
   return out;
 }
 function roleFor_(t) {

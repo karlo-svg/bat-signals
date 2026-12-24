@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>🦇</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fffdf7;color:#2a1020;font:600 17px/1.4 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+  a{color:inherit}
+</style>
+</head>
+<body>
+<div id="msg">Opening…</div>
+<script>
+/*
+ * Loader for the two game pages, hosted outside Google so they open even in a browser signed into
+ * several Google accounts (Apps Script pages show "Sorry, unable to open the file" there).
+ * Link: ?r=<web app deployment id>&p=juice|puzzle&t=<key>[&do=start&no=7]
+ * It asks the relay (doPost) for the gift's state, fills it into the page the relay would have
+ * served (Page_juice.html / Page_puzzle.html, published next to this file), and swaps itself for it.
+ * Calls go out with no cookies, so Google sign-in never comes into it.
+ */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const r = q.get('r') || '', p = q.get('p') || '', t = q.get('t') || '';
+  const say = (text, link) => {
+    const m = document.getElementById('msg');
+    m.textContent = text;
+    if (link) { const a = document.createElement('a'); a.href = link[1]; a.textContent = link[0]; m.append(document.createElement('br'), document.createElement('br'), a); }
+  };
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(r) || !/^(juice|puzzle)$/.test(p) || !/^[A-Za-z0-9_-]{6,}$/.test(t)) return say('🦇 Nothing to see here.');
+
+  // Local testing only: point at a stand-in relay.
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && q.get('api');
+  const API = local || `https://script.google.com/macros/s/${r}/exec`;
+
+  function call(action, args, token) {
+    return fetch(API, { method: 'POST', body: JSON.stringify({ token: token || t, action, args }), credentials: 'omit', redirect: 'follow' })
+      .then(x => { if (!x.ok) throw new Error('The relay answered ' + x.status); return x.json(); })
+      .then(j => { if (j.error) throw new Error(j.error); return j.result; });
+  }
+  window.__batCall = call;
+
+  const doIt = q.get('do');
+  if (doIt) {
+    const here = new URL(location.href); ['do', 'no', 'id'].forEach(k => here.searchParams.delete(k));
+    return call('emailDo', { p, do: doIt, no: q.get('no'), id: q.get('id') })
+      .then(res => say(res.msg, ['Open the juice desk', here.href]))
+      .catch(e => say('Something went wrong: ' + e.message + '. Try again in a minute.'));
+  }
+
+  const SHIM = '<script>window.google={script:{get run(){let ok=()=>{},no=()=>{};const r={withSuccessHandler(f){ok=f;return r},withFailureHandler(f){no=f;return r},api(token,action,args){window.__batCall(action,args,token).then(ok,no)}};return r}}};<\/script>';
+
+  const tries = n => call('state', { gift: p }).catch(e => n > 0 && !/expired|Which gift|Not allowed/.test(e.message) ? new Promise(ok => setTimeout(ok, 1500)).then(() => tries(n - 1)) : Promise.reject(e));
+  Promise.all([tries(2), fetch(`Page_${p}.html`, { cache: 'no-cache' }).then(x => { if (!x.ok) throw new Error('page missing'); return x.text(); })])
+    .then(([boot, html]) => {
+      const title = p === 'juice' ? 'JuiceTracker' : 'The Pun-nett Square';
+      html = html
+        .replace('<?!= boot ?>', () => JSON.stringify(boot).replace(/</g, '\\u003c'))
+        .replace('<?= token ?>', () => JSON.stringify(t))   // inside <script>, as Apps Script writes it
+        .replace(/<head([^>]*)>/i, (m) => m + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' + (/<title>/i.test(html) ? '' : '<title>' + title + '</title>') + SHIM);
+      const call = window.__batCall;
+      document.open(); document.write(html); document.close();
+      window.__batCall = call;
+    })
+    .catch(e => say('Couldn\'t open the page: ' + e.message + '. Check your connection and reload.'));
+})();
+</script>
+</body>
+</html>
