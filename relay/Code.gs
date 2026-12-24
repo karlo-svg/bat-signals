@@ -21,7 +21,7 @@
 
 const GIFTS = ['juice', 'puzzle'];
 const ALERT_COOLDOWN_S = 60;
-const LED_CACHE_S = 20;
+const LED_CACHE_S = 45;   // any change clears it at once; this only paces the read quota
 const CHUNK = 8000;                 // Script Properties hold at most 9 KB per value
 const PRESS_AMBER_MS = 60 * 1000;   // puzzle light: amber for a minute after a press, then blue
 const READY_GREEN_MS = 20 * 60 * 1000;
@@ -46,8 +46,8 @@ function juiceLook_(s, meta) {
   if (o && o.status === 'making') return 'amberBreathe';     // being made
   if (o && o.status === 'missing') return 'blueBreathe';     // waiting on groceries (the drinker's move)
   if (o && o.status === 'bought') return 'blue';             // groceries bought, waiting on the juicer
+  if (!o && s.light === 'pressed') return 'amberSparkle';    // pressed: go play for a juice (wins over a recent green)
   if (meta.deliveredAt && now_() - meta.deliveredAt < READY_GREEN_MS) return 'greenPulse';  // juice is ready
-  if (!o && s.light === 'pressed') return 'amberSparkle';    // pressed: go play for a juice
   return 'off';
 }
 
@@ -65,7 +65,7 @@ function setup() {
   if (!getKeys_().admin) {
     const k = { admin: rand_(24) };
     GIFTS.forEach(g => { k['portal_' + g] = rand_(16); k['device_' + g] = rand_(16); });
-    setProps_({ KEYS: JSON.stringify(k) });
+    setProps_({ KEYS: JSON.stringify(k) }); CacheService.getScriptCache().remove('KEYS');
   }
   if (!prop_('CONFIG')) setProps_({ CONFIG: JSON.stringify(defaultConfig_()) });
   if (!prop_('HOME_ID')) setProps_({ HOME_ID: ScriptApp.getScriptId() });   // lets makeTestCopy tell the live project from a copy
@@ -84,6 +84,7 @@ function makeTestCopy() {
   if (home && home === ScriptApp.getScriptId()) throw new Error('This is the LIVE project. Make a copy first (File → Make a copy), then run makeTestCopy in the copy.');
   if (!home && getKeys_().admin && !prop_('TEST_COPY')) throw new Error('This project was set up before test copies existed. Run setup once here, then copy it, then run makeTestCopy in the copy.');
   PropertiesService.getScriptProperties().deleteAllProperties();   // drops anything copied over from the live project
+  CacheService.getScriptCache().removeAll(['KEYS', 'LED_juice', 'LED_puzzle', 'MAILFAIL']);
   PROPS_ = null;
   setProps_({ TEST_COPY: '1', HOME_ID: ScriptApp.getScriptId() });
   setup();
@@ -107,7 +108,7 @@ function showLinks() {
 function rotatePageLinks() {
   const k = getKeys_();
   GIFTS.forEach(g => { k['portal_' + g] = rand_(16); });
-  setProps_({ KEYS: JSON.stringify(k) });
+  setProps_({ KEYS: JSON.stringify(k) }); CacheService.getScriptCache().remove('KEYS');
   showLinks();
 }
 
@@ -179,7 +180,7 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 // ------------------------------------------------------------------ the shared record
 
 function loadRec_(g) {
-  PROPS_ = null;                                   // always read the latest record, not this execution's copy
+  if (IN_LOCK_) PROPS_ = null;                     // about to change it: read the latest, not this execution's copy
   const n = Number(prop_('REC_' + g + '_n') || 0);
   if (!n) return null;
   let json = '';
@@ -282,7 +283,12 @@ function ledLine_(g, rec) {
 function press_(g, rec) {
   const now = now_();
   rec.meta.pressedAt = now;
-  if (g === 'juice') { rec.state = JuiceRules.act(rec.state, 'press'); return; }
+  if (g === 'juice') {
+    const s = rec.state;
+    if (!s.order && s.light === 'pressed') return;   // already pressed and waiting to play: no second "bar is open" email
+    rec.state = JuiceRules.act(s, 'press');
+    return;
+  }
   rec.state = PuzzleRules.press(rec.state);
   const quiet = rec.meta.lastAlert && now - rec.meta.lastAlert < ALERT_COOLDOWN_S * 1000;
   if (!quiet) { rec.meta.lastAlert = now; sendPuzzleLetter_(rec); }
@@ -397,9 +403,9 @@ function sendJuiceMail_(rec) {
   ['maker', 'drinker'].forEach(w => {
     s.mail[w].slice().reverse().forEach(m => {
       if (rec.meta.mailed.indexOf(m.id) >= 0) return;
-      rec.meta.mailed.push(m.id);
       const L = juiceLetter_(m);
-      if (L) mail_(w === 'drinker' ? 'juice' : 'karlo', L.subject, L.body, L.buttons);
+      // Marked as sent only when it went (or there's no address to send to), so a failed send is retried on the next change.
+      if (!L || mail_(w === 'drinker' ? 'juice' : 'karlo', L.subject, L.body, L.buttons)) rec.meta.mailed.push(m.id);
     });
   });
   rec.meta.mailed = rec.meta.mailed.slice(-120);
@@ -453,7 +459,7 @@ function sendPuzzleLetter_(rec) {
 function mail_(to, subject, body, buttons) {
   const cfg = getConfig_();
   const addr = to === 'karlo' ? (cfg.emails.karlo || Session.getEffectiveUser().getEmail()) : cfg.emails[to];
-  if (!addr) { console.log('No email set for ' + to + ': ' + subject); return; }
+  if (!addr) { console.log('No email set for ' + to + ': ' + subject); return true; }
   buttons = buttons || [];
   const from = to === 'karlo' ? 'Bat Signal 🦇' : to === 'puzzle' ? 'The Pun-nett Square' : 'JuiceTracker';
   const btns = buttons.map(b => `<p style="margin:10px 0"><a href="${esc_(b[1])}" style="display:inline-block;background:#1b1b1f;color:#fff;padding:13px 20px;border-radius:12px;text-decoration:none;font-weight:700">${esc_(b[0])}</a></p>`).join('');
@@ -463,7 +469,13 @@ function mail_(to, subject, body, buttons) {
       body: body + '\n\n' + buttons.map(b => b[0] + ': ' + b[1]).join('\n'),
       htmlBody: `<div style="font:16px/1.45 system-ui,-apple-system,sans-serif;max-width:520px">${esc_(body).replace(/\n/g, '<br>')}${btns}</div>`,
     });
-  } catch (err) { console.error('Mail failed: ' + err); }
+    return true;
+  } catch (err) {
+    console.error('Mail failed: ' + err);
+    const c = CacheService.getScriptCache();   // shown on the control page
+    c.put('MAILFAIL', JSON.stringify([{ at: Date.now(), to, subject, err: String(err.message || err).slice(0, 160) }].concat(JSON.parse(c.get('MAILFAIL') || '[]')).slice(0, 5)), 21600);
+    return false;
+  }
 }
 
 // ------------------------------------------------------------------ Karlo's control page
@@ -476,7 +488,11 @@ function adminApi_(action, a) {
       if (a.names && a.names[k]) cfg.names[k] = String(a.names[k]).slice(0, 30);
       if (a.emails && k in a.emails) cfg.emails[k] = String(a.emails[k] || '').trim().slice(0, 200);
     });
-    if (a.tz) cfg.tz = String(a.tz).slice(0, 60);
+    if (a.tz) {
+      const tz = String(a.tz).trim().slice(0, 60);
+      try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch (e) { throw new Error('Unknown time zone "' + tz + '". Use a name like America/Los_Angeles.'); }
+      cfg.tz = tz;
+    }
     if (a.webapp != null && String(a.webapp).trim()) {
       const w = webAppUrl_(a.webapp);
       if (!w) throw new Error('That isn\'t a web app address. Copy the Web app URL from Deploy → Manage deployments (it ends in /exec).');
@@ -491,10 +507,14 @@ function adminApi_(action, a) {
     save(cfg);
     CacheService.getScriptCache().remove('LED_' + g);
   } else if (action === 'adminOta') {
+    if (GIFTS.indexOf(a.gift) < 0) throw new Error('Which gift?');
     CacheService.getScriptCache().put('OTA_' + a.gift, '1', 3600);
   } else if (action === 'adminTestMail') {
-    mail_(a.to, '🦇 Bat Signal test email', 'If you can read this, emails to this address work.', []);
+    if (['karlo', 'juice', 'puzzle'].indexOf(a.to) < 0) throw new Error('Which address?');
+    if (a.to !== 'karlo' && !cfg.emails[a.to]) throw new Error('No email saved for that one yet.');
+    if (!mail_(a.to, '🦇 Bat Signal test email', 'If you can read this, emails to this address work.', [])) throw new Error('Google refused to send it. See "Email problems" on this page.');
   } else if (action === 'adminStartOver') {
+    if (GIFTS.indexOf(a.gift) < 0) throw new Error('Which gift?');
     if (a.confirm !== 'START OVER') throw new Error('Type START OVER to confirm.');
     withLock_(() => saveRec_(a.gift, freshRec_(a.gift)));
   } else if (action === 'adminClock') {                           // test copy only: move the calendar
@@ -506,6 +526,7 @@ function adminApi_(action, a) {
 
   const cache = CacheService.getScriptCache();
   const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), today: today_(),
+               mailFails: JSON.parse(CacheService.getScriptCache().get('MAILFAIL') || '[]'),
                webapp: prop_('WEBAPP_URL') || '', linksOk: linksOk_(), test: prop_('TEST_COPY') === '1', canTime: testing_(), shiftDays: Math.round(Number(prop_('CLOCK_SHIFT_MS') || 0) / 86400000) };
   GIFTS.forEach(g => {
     let cur = current_(g);
@@ -571,16 +592,25 @@ function roleFor_(t) {
   return GIFTS.find(g => k['portal_' + g] === t) || null;
 }
 function giftForDevice_(d) { const k = getKeys_(); return GIFTS.find(g => k['device_' + g] === d) || null; }
-function getKeys_() { return JSON.parse(prop_('KEYS') || '{}'); }
+// Every box poll needs the keys, so they're kept in the cache too (Script Properties reads are rationed).
+function getKeys_() {
+  const c = CacheService.getScriptCache(), hit = c.get('KEYS');
+  if (hit) return JSON.parse(hit);
+  const k = prop_('KEYS') || '{}';
+  if (k !== '{}') c.put('KEYS', k, 600);
+  return JSON.parse(k);
+}
 function getConfig_() {
   const c = Object.assign(defaultConfig_(), JSON.parse(prop_('CONFIG') || '{}'));
   GIFTS.forEach(g => c[g] = c[g] || {});
   return c;
 }
+let IN_LOCK_ = false;
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
-  try { return fn(); } finally { lock.releaseLock(); }
+  IN_LOCK_ = true;
+  try { return fn(); } finally { IN_LOCK_ = false; lock.releaseLock(); }
 }
 function rand_(n) {
   const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';

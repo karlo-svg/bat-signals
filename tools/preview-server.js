@@ -38,7 +38,7 @@ function template(file) {
 }
 
 const ctx = vm.createContext({
-  console, JSON, Math, Date, Object, String, Number, Array, Set, Error,
+  console, JSON, Math, Date, Object, String, Number, Array, Set, Error, Intl,
   PropertiesService: { getScriptProperties: () => ({
     getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); },
     setProperties: o => { for (const k in o) props[k] = String(o[k]); }, deleteProperty: k => { delete props[k]; },
@@ -48,7 +48,7 @@ const ctx = vm.createContext({
   CacheService: { getScriptCache: () => ({
     get: k => (cache[k] && cache[k].exp > Date.now() ? cache[k].v : null),
     put: (k, v, s) => { cache[k] = { v: String(v), exp: Date.now() + (s || 600) * 1000 }; },
-    remove: k => { delete cache[k]; } }) },
+    remove: k => { delete cache[k]; }, removeAll: ks => ks.forEach(k => { delete cache[k]; }) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   MailApp: { getRemainingDailyQuota: () => 100 - sent.length,
     sendEmail: m => { sent.push(m); console.log(`\n📧 ${m.subject}\n   ${m.body.split('\n')[0]}`); } },
@@ -73,6 +73,7 @@ if (process.env.TEST_COPY) {   // TEST_COPY=1 node tools/preview-server.js: beha
 ctx.__sent = sent;
 
 http.createServer((req, res) => {
+  vm.runInContext('PROPS_ = null', ctx);   // each Apps Script request starts with fresh globals
   const u = new URL(req.url, BASE);
   if (u.pathname === '/api' && req.method === 'POST') {
     let body = '';

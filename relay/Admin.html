@@ -92,6 +92,7 @@
       <button class="b" data-mail="karlo">Test email: me</button>
       <div class="tiny muted" id="quota" style="margin-top:6px"></div>
     </div>
+    <div class="card hidden" id="mailFails"></div>
     <div class="card" id="links"></div>
     <div class="card">
       <h2>💡 Light override</h2>
@@ -116,7 +117,7 @@
 </div>
 
 <script>
-  let V = null;
+  let V = null, setupDirty = false;
   const LIVE = 90 * 1000;
   $('#tNext').onclick = e => admin(e.target, 'adminClock', {}, 'It is now tomorrow (pretend)');
   $('#tBack').onclick = e => admin(e.target, 'adminClock', { back: true }, 'Back to real today');
@@ -125,7 +126,7 @@
     ['juice', 'puzzle', 'setup'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
   });
   const pill = (el, b) => { const on = b && Date.now() - b.at < LIVE;
-    el.className = 'pill ' + (on ? 'ok' : 'bad'); el.textContent = b ? (on ? '● box online' : '○ box seen ' + ago(b.at)) + ' · v' + b.fw : '○ box never seen'; };
+    el.className = 'pill ' + (on ? 'ok' : 'bad'); el.textContent = b ? (on ? '● box online' : '○ box seen ' + ago(b.at)) + ' · v' + b.fw : '○ box not seen in the last 6 hours'; };
   const boots = (el, b) => { el.textContent = b && b.length ? 'Box started: ' + b.map(x => `${x.why} ${ago(x.at)}`).join(' · ') : ''; };
   const swatch = led => { const p = led.split(' '); return p[1] === 'off' ? '⚫ off' : `<span class="swatch" style="background:${p[1] === 'rainbow' ? 'linear-gradient(90deg,red,orange,green,blue)' : `rgb(${p[2]},${p[3]},${p[4]})`}"></span>${p[1]}`; };
   const refresh = () => call('adminView').then(render);
@@ -147,9 +148,9 @@
     if (o && ['waiting', 'making'].includes(o.status)) m += `<label>Missing something? Tick it and send ${esc(C.names.juice)} shopping</label><div class="checks">${Object.keys(o.items).map(k => `<label><input type="checkbox" value="${esc(k)}"> ${esc(k)}</label>`).join('')}</div><button class="b warn" data-j="missing">Send ${esc(C.names.juice)} shopping</button>`;
     if (o && ['missing', 'bought'].includes(o.status)) m += `<button class="b go" data-j="restock">Restocked</button>`;
     if (o) m += `<button class="b ${o.status === 'making' ? 'go' : ''}" data-j="deliver">Delivered</button>`;
-    if (o && o.status === 'waiting') m += `<button class="b danger" data-j="veto">Veto (one a month)</button>`;
+    if (o && o.status === 'waiting' && J.vetoed !== v.today.slice(0, 7)) m += `<button class="b danger" data-j="veto">Veto (one a month)</button>`;
     if (!o) m += `<button class="b" data-j="press">Press the button (test, sends the email)</button>`;
-    $('#jMoves').innerHTML = m;
+    if ($('#jMoves').dataset.html !== m) { $('#jMoves').innerHTML = m; $('#jMoves').dataset.html = m; }   // don't rebuild mid-tap
     $('#jDesk').href = v.links.juice.desk;
     $('#aJ').innerHTML = o && o.status === 'waiting' ? '<span class="dotalert"></span>' : '';
     const all = [...new Set([...J.fridge, 'apple', 'beet', 'carrot', 'celery', 'pomegranate', 'ginger', ...J.wishes.map(w => w.id)])];
@@ -169,12 +170,14 @@
     $('#aP').innerHTML = P.ready ? '<span class="dotalert"></span>' : '';
 
     // ---- setup ----
-    if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#tab-setup')) {
+    if (!setupDirty) {   // never overwrite what's being typed; refilled after Save
       $('#nK').value = C.names.karlo; $('#nJu').value = C.names.juice; $('#nPu').value = C.names.puzzle;
       $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz;
     }
     $('#devWarn').classList.toggle('hidden', v.linksOk);
-    if (document.activeElement !== $('#wURL')) $('#wURL').value = v.webapp;
+    if (!setupDirty) $('#wURL').value = v.webapp;
+    $('#mailFails').innerHTML = v.mailFails && v.mailFails.length ? '<h2>⚠️ Email problems</h2>' + v.mailFails.map(f => `<div class="tiny">${esc(ago(f.at))}: to ${esc(f.to)}, "${esc(f.subject)}": ${esc(f.err)}</div>`).join('') : '';
+    $('#mailFails').classList.toggle('hidden', !(v.mailFails && v.mailFails.length));
     $('#testBar').classList.toggle('hidden', !v.canTime);
     $('#tDay').textContent = `Pretend date: ${v.today}` + (v.shiftDays ? ` (${v.shiftDays} day${v.shiftDays === 1 ? '' : 's'} ahead)` : ' (real today)') + '. Nothing here touches the real gifts.';
     $('#quota').textContent = `Emails left today: ${v.mailLeft} · today is ${v.today} (${C.tz})`;
@@ -198,10 +201,11 @@
   $('#jFridge').onchange = e => { const k = e.target.dataset.f; if (k) juice(null, V.juice.state.fridge.includes(k) ? 'fridge' : 'stock', k); };
   $('#pPress').onclick = e => puzzle(e.target, 'press', undefined, 'Pressed. The email is on its way.');
 
-  $('#sSave').onclick = e => admin(e.target, 'adminSettings', {
+  $('#tab-setup').addEventListener('input', e => { if (e.target.closest('.card') && e.target.closest('.card').querySelector('#sSave')) setupDirty = true; });
+  $('#sSave').onclick = e => { setupDirty = false; admin(e.target, 'adminSettings', {
     names: { karlo: $('#nK').value, juice: $('#nJu').value, puzzle: $('#nPu').value },
-    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value }, 'Saved');
-  document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => admin(b, 'adminTestMail', { to: b.dataset.mail }, 'Sent (if that address is set)'));
+    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value }, 'Saved').catch(() => { setupDirty = true; }); };
+  document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => admin(b, 'adminTestMail', { to: b.dataset.mail }, 'Sent. Check that inbox (and spam).'));
   $('#links').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
   $('#oSet').onclick = e => { const n = parseInt($('#oCol').value.slice(1), 16);
     admin(e.target, 'adminOverride', { gift: $('#oGift').value, pattern: $('#oPat').value, r: n >> 16 & 255, g: n >> 8 & 255, b: n & 255, period: 2500, hours: +$('#oHours').value }, 'Light updated (within ~20 s)'); };
