@@ -61,6 +61,8 @@ jobs:
         run: |
           arduino-cli compile --fqbn "$FQBN" --output-dir build --warnings default firmware/batsignal
           ls -l build
+          echo "Partition table (batsignal.bin alone goes at the app0 offset; NVS = Wi-Fi + link):"
+          find ~/.arduino15 -name app3M_fat9M_16MB.csv -exec cat {} \; | head -20
 
       - name: Package update files
         run: |

@@ -40,7 +40,7 @@
 #include <esp_system.h>
 
 // ---------------- settings ----------------
-#define FW_VERSION 7                       // bump for every release
+#define FW_VERSION 8                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
@@ -491,8 +491,29 @@ void checkForUpdate() {
   int len = h2.getSize();
   if (len <= 0 || !Update.begin(len)) { Serial.println("OTA: no room"); h2.end(); return; }
   Update.setMD5(md5.c_str());
-  flash(P_BREATHE, 120, 0, 255, 1500, 120000);   // purple while updating
-  size_t written = Update.writeStream(*h2.getStreamPtr());
+  flash(P_BREATHE, 120, 0, 255, 1500, 300000);   // purple while updating
+  // Our own read loop, not Update.writeStream(): that gives up after a ~1 s pause in the data,
+  // which a download over home Wi-Fi often has (both tries failed on 24 Dec). Here only 30 s of
+  // silence counts as a failure.
+  NetworkClient *in = h2.getStreamPtr();
+  static uint8_t buf[2048];
+  size_t written = 0; unsigned long lastData = millis(); int lastPct = -10;
+  while (written < (size_t)len) {
+    int avail = in->available();
+    if (avail > 0) {
+      int n = in->read(buf, min(avail, (int)sizeof(buf)));
+      if (n > 0) {
+        if (Update.write(buf, n) != (size_t)n) { Serial.printf("OTA write failed: %s\n", Update.errorString()); break; }
+        written += n; lastData = millis();
+        int pct = written * 100 / len;
+        if (pct >= lastPct + 10) { lastPct = pct; Serial.printf("OTA %d%%\n", pct); }
+      }
+    } else {
+      if (millis() - lastData > 30000) { Serial.println("OTA: no data for 30 s"); break; }
+      if (!in->connected() && in->available() <= 0) { Serial.println("OTA: connection closed early"); break; }
+      delay(10);
+    }
+  }
   h2.end();
   if (written != (size_t)len || !Update.end(true)) {
     Serial.printf("OTA failed: %s\n", Update.errorString());
