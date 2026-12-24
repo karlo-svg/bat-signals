@@ -39,9 +39,6 @@
 #include "certs.h"
 #include <esp_system.h>
 
-// HTTPS with certificate checks (updates) needs more than the default 8 KB loop stack.
-SET_LOOP_TASK_STACK_SIZE(16 * 1024);
-
 // ---------------- settings ----------------
 #define FW_VERSION 3                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
@@ -492,6 +489,10 @@ void checkUpdateState() {
 }
 
 // ===================== main =====================
+// HTTPS with certificate checks (updates) needs more than the default 8 KB loop stack.
+// (Placed here, after the types: the Arduino builder puts its prototypes before the first function.)
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
