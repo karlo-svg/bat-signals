@@ -40,7 +40,7 @@
 #include <esp_system.h>
 
 // ---------------- settings ----------------
-#define FW_VERSION 4                       // bump for every release
+#define FW_VERSION 5                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
@@ -546,7 +546,9 @@ void loop() {
   }
   // Stuck offline for a long time: a fresh start usually fixes it. Not while a
   // new update is on probation (that path has its own 5-minute rollback).
-  if (!pendingVerify && t - lastOk > OFFLINE_REBOOT_MS) { Serial.println("restart: offline too long"); delay(200); ESP.restart(); }
+  // millis() again, not t: a poll above may have set lastOk after t was read, and
+  // t - lastOk would then wrap around to ~49 days and restart the box (the v1-v4 bug).
+  if (!pendingVerify && millis() - lastOk > OFFLINE_REBOOT_MS) { Serial.println("restart: offline too long"); delay(200); ESP.restart(); }
 
   delay(20);
 }
