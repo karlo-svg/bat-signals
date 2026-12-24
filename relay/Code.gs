@@ -244,6 +244,11 @@ function device_(q) {
   if (!g) return text_('ERR unknown device');
   const cache = CacheService.getScriptCache();
   cache.put('SEEN_' + g, JSON.stringify({ at: Date.now(), fw: q.fw || '?', rssi: q.rssi || '?' }), 21600);
+  if (q.boot) {   // the box just started: keep the last few reasons for the control page
+    const why = { 1: 'power on', 3: 'restart', 4: 'crash', 5: 'crash', 6: 'watchdog', 7: 'watchdog', 9: 'power dip', 12: 'reset button' }[q.boot] || 'start ' + q.boot;
+    const old = JSON.parse(cache.get('BOOTS_' + g) || '[]');
+    cache.put('BOOTS_' + g, JSON.stringify([{ at: Date.now(), why }].concat(old).slice(0, 5)), 21600);
+  }
 
   if (q.press === 'short' || q.press === 'long') {
     change_(g, rec => {
@@ -506,7 +511,8 @@ function adminApi_(action, a) {
     let cur = current_(g);
     if (cur.rolled) cur = { rec: change_(g, () => ({ save: true })) };
     const seen = cache.get('SEEN_' + g);
-    out[g] = { state: cur.rec.state, start: cur.rec.start, board: seen ? JSON.parse(seen) : null, led: ledLine_(g, cur.rec),
+    const boots = JSON.parse(cache.get('BOOTS_' + g) || '[]');
+    out[g] = { state: cur.rec.state, start: cur.rec.start, board: seen ? JSON.parse(seen) : null, boots, led: ledLine_(g, cur.rec),
                look: g === 'juice' ? juiceLook_(cur.rec.state, cur.rec.meta) : puzzleLook_(cur.rec.state, cur.rec.meta) };
   });
   out.juice.stats = JuiceRules.stats(out.juice.state);

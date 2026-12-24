@@ -53,6 +53,7 @@
   <section id="tab-juice">
     <div class="card">
       <div class="row"><div class="grow big" id="jHead"></div><span class="pill" id="jBoard"></span></div>
+      <div class="tiny muted" id="jBoots"></div>
       <div class="tiny muted" id="jSub"></div>
       <div id="jMoves"></div>
       <div class="tiny" style="margin-top:10px"><a id="jDesk" target="_top">Open the juice page as the juicer →</a></div>
@@ -64,6 +65,7 @@
   <section id="tab-puzzle" class="hidden">
     <div class="card">
       <div class="row"><div class="grow big" id="pHead"></div><span class="pill" id="pBoard"></span></div>
+      <div class="tiny muted" id="pBoots"></div>
       <div class="tiny muted" id="pSub"></div>
       <div id="pWeek" style="margin-top:10px;font-size:20px"></div>
       <button class="b" id="pPress">Press the button (test, sends the email)</button>
@@ -124,6 +126,7 @@
   });
   const pill = (el, b) => { const on = b && Date.now() - b.at < LIVE;
     el.className = 'pill ' + (on ? 'ok' : 'bad'); el.textContent = b ? (on ? '● box online' : '○ box seen ' + ago(b.at)) + ' · v' + b.fw : '○ box never seen'; };
+  const boots = (el, b) => { el.textContent = b && b.length ? 'Box started: ' + b.map(x => `${x.why} ${ago(x.at)}`).join(' · ') : ''; };
   const swatch = led => { const p = led.split(' '); return p[1] === 'off' ? '⚫ off' : `<span class="swatch" style="background:${p[1] === 'rainbow' ? 'linear-gradient(90deg,red,orange,green,blue)' : `rgb(${p[2]},${p[3]},${p[4]})`}"></span>${p[1]}`; };
   const refresh = () => call('adminView').then(render);
   const admin = (btn, action, args, msg) => busy(btn, call(action, args)).then(v => { render(v); if (msg) toast(msg); });
@@ -136,7 +139,7 @@
     $('#nJ').textContent = C.names.juice; $('#nP').textContent = C.names.puzzle;
 
     // ---- juice ----
-    pill($('#jBoard'), v.juice.board);
+    pill($('#jBoard'), v.juice.board); boots($('#jBoots'), v.juice.boots);
     $('#jHead').textContent = o ? `${o.name} · ${o.status}` : J.light === 'pressed' ? 'Juice bar open: playing for a juice' : 'No order';
     $('#jSub').innerHTML = `Light: ${swatch(v.juice.led)}` + (o ? ` · No. ${o.no}` : '') + (o && o.missing && o.missing.length ? ` · missing ${esc(o.missing.join(', '))}` : '');
     let m = '';
@@ -156,7 +159,7 @@
     $('#jLedger').innerHTML = J.ledger.slice(-10).reverse().map(e => `<li>No. ${e.no} ${esc(e.name)} ${e.signed ? '✓' : '(unsigned)'}</li>`).join('') || '<li class="muted">Nothing yet</li>';
 
     // ---- puzzle ----
-    pill($('#pBoard'), v.puzzle.board);
+    pill($('#pBoard'), v.puzzle.board); boots($('#pBoots'), v.puzzle.boots);
     $('#pHead').textContent = P.ready ? '🌈 Reward ready' : P.today ? `✅ Solved today (${P.today.total})` : P.pressed ? '🧩 Case unlocked, not solved yet' : 'Not pressed today';
     $('#pSub').innerHTML = `Light: ${swatch(v.puzzle.led)} · day ${P.day} · next case ${P.next + 1} · ${P.rewards.length} rewards redeemed`;
     const shown = v.puzzle.shown;

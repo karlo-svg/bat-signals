@@ -37,9 +37,13 @@
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include "certs.h"
+#include <esp_system.h>
+
+// HTTPS with certificate checks (updates) needs more than the default 8 KB loop stack.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 // ---------------- settings ----------------
-#define FW_VERSION 2                       // bump for every release
+#define FW_VERSION 3                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
@@ -58,6 +62,7 @@ const char *SETUP_PASS = "batsignal";                   // keeps neighbours off 
 
 Preferences prefs;
 String relayUrl;           // full link incl. ?d=<device key>
+String wifiSsid, wifiPass; // our own copy of the home network, so a restart never depends on the Wi-Fi driver's memory
 int    ledPin = 48;
 bool   swapRG = false;
 String channel = "stable"; // "test" on the spare board
@@ -162,6 +167,7 @@ Pattern parsePattern(const String &s) {
 void wifiReset() {   // runs in the UI task, so it drives the LED itself
   setRGB(0, 0, 255);
   prefs.remove("pend");
+  prefs.remove("ssid"); prefs.remove("pass");
   WiFiManager wm;
   wm.resetSettings();
   delay(1000);
@@ -179,6 +185,8 @@ void factoryReset() {   // everything, link included: only after a 30 s hold
 
 void loadPrefs() {
   relayUrl = prefs.getString("url", "");
+  wifiSsid = prefs.getString("ssid", "");
+  wifiPass = prefs.getString("pass", "");
 #ifdef RGB_BUILTIN
   ledPin = prefs.getInt("led", RGB_BUILTIN);
 #else
@@ -208,11 +216,16 @@ void startWifi() {
   // trying in the background: it must not broadcast a hotspot that anyone
   // nearby could use to change its settings, and it must not reboot while a
   // fresh update is on probation (a reboot then counts as a failed update).
-  bool configured = linkLooksRight(relayUrl) && wm.getWiFiIsSaved();
+  // The Wi-Fi driver has to be started before it can say whether a network is saved
+  // (v1 asked too early, so every restart looked like a brand-new board). Boxes set up
+  // with v3 or later also keep their own copy of the network, which is what we dial.
+  WiFi.mode(WIFI_STA);
+  bool haveWifi = wifiSsid.length() > 0 || wm.getWiFiIsSaved();
+  bool configured = linkLooksRight(relayUrl) && haveWifi;
   bool ok;
   if (configured) {
-    WiFi.mode(WIFI_STA);
-    WiFi.begin();                     // saved network
+    if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+    else WiFi.begin();                // set up by v1/v2: the driver's saved network
     unsigned long t0 = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - t0 < 30000) delay(100);
     ok = true;                        // connected or not, carry on; loop() keeps re-dialling
@@ -233,9 +246,19 @@ void startWifi() {
     delay(500);
     ESP.restart();
   }
+  rememberWifi();
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);
   configTime(0, 0, "pool.ntp.org", "time.google.com");   // real time, for checking update certificates
+}
+
+// Once connected, keep our own copy of the network (see startWifi).
+void rememberWifi() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  String ss = WiFi.SSID(), pw = WiFi.psk();
+  if (!ss.length() || (ss == wifiSsid && pw == wifiPass)) return;
+  wifiSsid = ss; wifiPass = pw;
+  prefs.putString("ssid", ss); prefs.putString("pass", pw);
 }
 
 // The board link must be the relay's https address with this box's ?d=<key>.
@@ -245,7 +268,7 @@ bool linkLooksRight(const String &u) {
 
 // Router hiccup: auto-reconnect usually handles it; if it stalls, dial again.
 void keepWifi() {
-  if (WiFi.status() == WL_CONNECTED) { wifiLostAt = 0; return; }
+  if (WiFi.status() == WL_CONNECTED) { if (wifiLostAt || !wifiSsid.length()) rememberWifi(); wifiLostAt = 0; return; }
   unsigned long t = millis();
   if (!wifiLostAt) wifiLostAt = t;
   static unsigned long lastKick = 0;
@@ -253,7 +276,7 @@ void keepWifi() {
     lastKick = t;
     Serial.println("Wi-Fi lost, re-dialling");
     WiFi.disconnect();
-    WiFi.begin();
+    if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str()); else WiFi.begin();
   }
 }
 
@@ -262,6 +285,8 @@ String withParams(const String &extra) {
   String u = relayUrl;
   u += (u.indexOf('?') >= 0) ? "&" : "?";
   u += "fw=" + String(FW_VERSION) + "&rssi=" + String(WiFi.RSSI());
+  static bool toldBoot = false;   // why the box last started (power, reset button, crash...), once per start
+  if (!toldBoot) { toldBoot = true; u += "&boot=" + String((int)esp_reset_reason()); }
   if (extra.length()) u += "&" + extra;
   return u;
 }
