@@ -90,6 +90,8 @@
       <label>🧩 Pun-nett Square: who gets the puzzle box (name)</label><input id="nPu">
       <label>🧩 Pun-nett Square: their email</label><input id="eP" type="email" autocomplete="off">
       <label>Time zone (when "midnight" happens)</label><input id="tz">
+      <label>Light brightness, % (100 = full; boxes change within a minute)</label>
+      <div style="display:flex;gap:10px"><label style="flex:1">🍊 <input id="bJ" type="number" min="5" max="100" step="5"></label><label style="flex:1">🧩 <input id="bP" type="number" min="5" max="100" step="5"></label></div>
       <button class="b go" id="sSave">Save</button>
       <div class="grid2" style="margin-top:8px"><button class="b" data-mail="juice">Test email: juice</button><button class="b" data-mail="puzzle">Test email: puzzle</button></div>
       <button class="b" data-mail="karlo">Test email: me</button>
@@ -175,7 +177,7 @@
     // ---- setup ----
     if (!setupDirty) {   // never overwrite what's being typed; refilled after Save
       $('#nK').value = C.names.karlo; $('#nJu').value = C.names.juice; $('#nPu').value = C.names.puzzle;
-      $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz;
+      $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz; $('#bJ').value = C.juice.bright || 100; $('#bP').value = C.puzzle.bright || 100;
     }
     $('#devWarn').classList.toggle('hidden', v.linksOk);
     if (!setupDirty) { $('#wURL').value = v.webapp; $('#wPages').value = v.pages || ''; }
@@ -207,7 +209,7 @@
   $('#tab-setup').addEventListener('input', e => { if (e.target.closest('.card') && e.target.closest('.card').querySelector('#sSave')) setupDirty = true; });
   $('#sSave').onclick = e => { setupDirty = false; admin(e.target, 'adminSettings', {
     names: { karlo: $('#nK').value, juice: $('#nJu').value, puzzle: $('#nPu').value },
-    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value, pages: $('#wPages').value }, 'Saved').catch(() => { setupDirty = true; }); };
+    emails: { karlo: $('#eK').value, juice: $('#eJ').value, puzzle: $('#eP').value }, tz: $('#tz').value, webapp: $('#wURL').value, pages: $('#wPages').value, bright: { juice: $('#bJ').value, puzzle: $('#bP').value } }, 'Saved').catch(() => { setupDirty = true; }); };
   document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => admin(b, 'adminTestMail', { to: b.dataset.mail }, 'Sent. Check that inbox (and spam).'));
   $('#links').onclick = e => { const l = e.target.closest('[data-copy]'); if (l) navigator.clipboard.writeText(l.dataset.copy).then(() => toast('Copied')).catch(() => toast('Long-press to copy')); };
   $('#oSet').onclick = e => { const n = parseInt($('#oCol').value.slice(1), 16);

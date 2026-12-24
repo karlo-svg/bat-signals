@@ -293,7 +293,14 @@ function ledLine_(g, rec) {
   const ov = (getConfig_()[g] || {}).override;
   if (ov && (!ov.until || ov.until > Date.now())) return 'v1 ' + [ov.pattern, ov.r, ov.g, ov.b, ov.period].join(' ');
   const name = g === 'juice' ? juiceLook_(rec.state, rec.meta) : puzzleLook_(rec.state, rec.meta);
-  return 'v1 ' + (LOOKS[name] || LOOKS.off).join(' ');
+  return 'v1 ' + dim_(LOOKS[name] || LOOKS.off, (getConfig_()[g] || {}).bright).join(' ');
+}
+
+/** Brightness (Setup tab, % per box) scales the colour; a channel that was on never drops to 0, so the hue holds. */
+function dim_(look, pct) {
+  const k = Math.max(5, Math.min(100, Number(pct) || 100)) / 100;
+  if (k === 1) return look;
+  return look.map((v, i) => i >= 1 && i <= 3 && v ? Math.max(1, Math.round(v * k)) : v);
 }
 
 /** The button. Juice: opens the juice bar (the rules write the email). Puzzle: unlocks today's case and emails the link. */
@@ -526,6 +533,9 @@ function adminApi_(action, a) {
       if (w.dev) throw new Error('That is the /dev test address, which only works for you. Use the Web app URL ending in /exec.');
       setProps_({ WEBAPP_URL: w.url });
     }
+    if (a.bright) GIFTS.forEach(g => {
+      if (a.bright[g] != null) { cfg[g].bright = Math.max(5, Math.min(100, Math.round(Number(a.bright[g]) || 100))); CacheService.getScriptCache().remove('LED_' + g); }
+    });
     if (a.pages != null) {
       const v = String(a.pages).trim();
       if (!v) delProp_('PAGES_URL');
