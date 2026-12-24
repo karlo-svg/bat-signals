@@ -40,7 +40,7 @@
 #include <esp_system.h>
 
 // ---------------- settings ----------------
-#define FW_VERSION 3                       // bump for every release
+#define FW_VERSION 4                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
@@ -162,6 +162,7 @@ Pattern parsePattern(const String &s) {
 // settings), so at the new home only the Wi-Fi needs entering. A press waiting from the old
 // network is dropped, so it can't fire on the new one.
 void wifiReset() {   // runs in the UI task, so it drives the LED itself
+  Serial.println("restart: 12 s hold, forgetting Wi-Fi");
   setRGB(0, 0, 255);
   prefs.remove("pend");
   prefs.remove("ssid"); prefs.remove("pass");
@@ -172,6 +173,7 @@ void wifiReset() {   // runs in the UI task, so it drives the LED itself
 }
 
 void factoryReset() {   // everything, link included: only after a 30 s hold
+  Serial.println("restart: 30 s hold, forgetting everything");
   setRGB(255, 0, 0);
   prefs.clear();
   WiFiManager wm;
@@ -240,6 +242,7 @@ void startWifi() {
   if (ch == "test" || ch == "stable") { channel = ch; prefs.putString("chan", ch); }
 
   if (!ok || !linkLooksRight(relayUrl)) {   // portal timed out, or the link pasted was wrong
+    Serial.printf("restart: setup not finished (ok=%d, link ok=%d)\n", ok, linkLooksRight(relayUrl));
     delay(500);
     ESP.restart();
   }
@@ -365,8 +368,8 @@ void poll() {
     }
     return;
   }
-  if (relayCall("")) markHealthy();
-  else online = false;
+  if (relayCall("")) { markHealthy(); Serial.printf("poll ok, heap %u, loop stack left %u\n", ESP.getFreeHeap(), uxTaskGetStackHighWaterMark(nullptr)); }
+  else { online = false; Serial.println("poll failed"); }
 }
 
 // Called from the button task.
@@ -460,7 +463,7 @@ void checkForUpdate() {
     return;
   }
   prefs.putLong("tryVer", newVer);
-  Serial.printf("OTA: installed %ld, restarting\n", newVer);
+  Serial.printf("restart: OTA installed %ld\n", newVer);
   delay(500);
   ESP.restart();
 }
@@ -495,6 +498,9 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 void setup() {
   Serial.begin(115200);
+  Serial.setDebugOutput(true);   // with "USB CDC on boot", logs and crash reports come out of the USB port
+  delay(300);
+  Serial.printf("\n=== Bat Signal v%d starting, reset reason %d ===\n", FW_VERSION, (int)esp_reset_reason());
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   prefs.begin("batsignal", false);
   loadPrefs();
@@ -540,7 +546,7 @@ void loop() {
   }
   // Stuck offline for a long time: a fresh start usually fixes it. Not while a
   // new update is on probation (that path has its own 5-minute rollback).
-  if (!pendingVerify && t - lastOk > OFFLINE_REBOOT_MS) ESP.restart();
+  if (!pendingVerify && t - lastOk > OFFLINE_REBOOT_MS) { Serial.println("restart: offline too long"); delay(200); ESP.restart(); }
 
   delay(20);
 }
