@@ -77,6 +77,7 @@ Look overlay;
 
 // ---- bookkeeping ----
 bool online = false;
+bool toldBoot = false;    // the relay has heard why we last started
 unsigned long lastPoll = 0, lastOk = 0, lastOtaCheck = 0, bootMs = 0;
 bool otaCheckedOnce = false, otaNow = false;
 bool pendingVerify = false;
@@ -311,8 +312,7 @@ String withParams(const String &extra) {
   return u;
 }
 
-bool wrongLink = false;
-bool toldBoot = false;   // the relay doesn't know this box's key: pasted the wrong link?
+bool wrongLink = false;   // the relay doesn't know this box's key: pasted the wrong link?
 
 // Returns true if the relay answered with a valid status.
 bool relayCall(const String &extra) {
