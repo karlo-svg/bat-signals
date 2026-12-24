@@ -326,12 +326,14 @@ var JuiceRules = (() => {
   var vetoLeft = (s) => s.vetoed !== month(s);
   var unsigned = (s) => s.ledger.filter((e) => !e.signed);
   var missingFor = (s, o) => needs(o).filter((id) => !s.fridge.includes(id));
+  var canPlay = (s) => !s.order && (s.light === "pressed" || !!s.play);
+  var late = (s, day) => !s.order && s.flat != null && day === s.flat;
   var stale = (s) => !!s.order && s.order.day < s.day;
   var finish = (s, day, signed = null) => {
     const { no, name, items, ginger, crushed, extras } = s.order;
     return { ...s, order: null, ledger: [...s.ledger, { no, name, items, ginger, crushed, extras, day, signed, review: null }] };
   };
-  var drop = (s, why) => send({ ...s, order: null }, "maker", "closed", { order: s.order, why });
+  var drop = (s, why) => send({ ...s, order: null, light: "pressed" }, "maker", "closed", { order: s.order, why });
   var RULES = {
     // The button always works. A new day means a new juice, whatever yesterday was left in the middle of.
     press(s) {
@@ -341,7 +343,7 @@ var JuiceRules = (() => {
     },
     // A full glass is an order. There is no separate send step to forget.
     order(s, o) {
-      if (s.order) return s;
+      if (!canPlay(s) && !late(s, o.began)) return s;
       const order = { no: s.nextNo, name: o.name, items: o.items, ginger: !!o.ginger, aim: o.aim || null, crushed: !!o.crushed, sliced: o.sliced || null, extras: o.extras || null, day: s.day, status: "waiting", missing: [] };
       return send({ ...s, order, nextNo: s.nextNo + 1, play: null, flat: null, light: "off" }, "maker", "order", { order });
     },
@@ -386,7 +388,7 @@ var JuiceRules = (() => {
     veto(s) {
       var _a;
       if (((_a = s.order) == null ? void 0 : _a.status) !== "waiting" || !vetoLeft(s)) return s;
-      return send({ ...s, order: null, vetoed: month(s) }, "drinker", "vetoed", { order: s.order });
+      return send({ ...s, order: null, light: "pressed", vetoed: month(s) }, "drinker", "vetoed", { order: s.order });
     },
     // A juice made without an order, or instead of one. It closes whatever he had open, a half-filled glass included.
     log(s, id) {
@@ -430,8 +432,10 @@ var JuiceRules = (() => {
     unwish(s, id) {
       return { ...s, wishes: s.wishes.filter((w) => w.id !== id) };
     },
+    // Saves the glass as it fills. Quitting (null) keeps the press, so he can start another.
     play(s, play) {
-      return { ...s, play, flat: null };
+      if (!play) return s.play ? { ...s, play: null, light: "pressed" } : s;
+      return canPlay(s) || late(s, play.began) ? { ...s, play, flat: null } : s;
     },
     read(s, { who, id }) {
       return { ...s, mail: { ...s.mail, [who]: s.mail[who].map((m) => m.id === id ? { ...m, read: true } : m) } };
