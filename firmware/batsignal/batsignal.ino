@@ -40,7 +40,7 @@
 #include <esp_system.h>
 
 // ---------------- settings ----------------
-#define FW_VERSION 6                       // bump for every release
+#define FW_VERSION 7                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
@@ -53,7 +53,7 @@ const unsigned long POLL_MS        = 15UL * 1000;
 const unsigned long OTA_EVERY_MS   = 24UL * 60 * 60 * 1000;
 const unsigned long OTA_FIRST_MS   = 2UL * 60 * 1000;
 const unsigned long VERIFY_MS      = 5UL * 60 * 1000;   // new firmware must reach the relay by then
-const unsigned long OFFLINE_REBOOT_MS = 15UL * 60 * 1000;
+const unsigned long OFFLINE_REBOOT_MS = 5UL * 60 * 1000;
 const unsigned long WIFI_KICK_MS   = 60UL * 1000;       // re-dial the router if auto-reconnect stalls
 const int  MAX_UPDATE_TRIES = 3;                        // a version that rolls back this often is skipped for good
 const char *SETUP_AP = "BatSignal-Setup";
@@ -100,7 +100,11 @@ portMUX_TYPE lookMux = portMUX_INITIALIZER_UNLOCKED;
 extern "C" bool verifyRollbackLater() { return true; }
 
 // ===================== LED =====================
+volatile uint8_t brightPct = 100;   // from the relay (Setup tab), kept across restarts
+uint8_t dimCh(uint8_t v) { return (!v || brightPct >= 100) ? v : (uint8_t)max(1, v * brightPct / 100); }
+
 void setRGB(uint8_t r, uint8_t g, uint8_t b) {
+  r = dimCh(r); g = dimCh(g); b = dimCh(b);   // everything the box shows, its own flashes included
   if (swapRG) { uint8_t t = r; r = g; g = t; }
   rgbLedWrite(ledPin, r, g, b);
 }
@@ -337,8 +341,10 @@ bool relayCall(const String &extra) {
     int end = body.indexOf('\n', start); if (end < 0) end = body.length();
     String line = body.substring(start, end); line.trim(); start = end + 1;
     if (line.startsWith("v1 ")) {
-      char pat[12] = {0}; int r = 0, g = 0, b = 0, per = 3000;
-      if (sscanf(line.c_str() + 3, "%11s %d %d %d %d", pat, &r, &g, &b, &per) >= 4) {
+      char pat[12] = {0}; int r = 0, g = 0, b = 0, per = 3000, br = 100;
+      if (sscanf(line.c_str() + 3, "%11s %d %d %d %d %d", pat, &r, &g, &b, &per, &br) >= 4) {
+        br = constrain(br, 5, 100);
+        if (br != brightPct) { brightPct = br; prefs.putUChar("bright", br); }
         serverLook = { parsePattern(pat), (uint8_t)constrain(r, 0, 255), (uint8_t)constrain(g, 0, 255),
                        (uint8_t)constrain(b, 0, 255), (uint16_t)constrain(per, 200, 60000) };
         good = true;
@@ -536,6 +542,7 @@ void setup() {
   Serial.printf("\n=== Bat Signal v%d starting, reset reason %d ===\n", FW_VERSION, (int)esp_reset_reason());
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   prefs.begin("batsignal", false);
+  brightPct = constrain(prefs.getUChar("bright", 100), 5, 100);
   loadPrefs();
   setRGB(0, 0, 0);
   bootMs = millis();
@@ -588,6 +595,15 @@ void loop() {
   // new update is on probation (that path has its own 5-minute rollback).
   // millis() again, not t: a poll above may have set lastOk after t was read, and
   // t - lastOk would then wrap around to ~49 days and restart the box (the v1-v4 bug).
+  // Check-ins failing for 2 minutes while Wi-Fi still says "connected" (seen 24 Dec: stuck 4+ min):
+  // drop the connection and dial again, every 2 minutes, before the restart below.
+  static unsigned long lastRedial = 0;
+  if (WiFi.status() == WL_CONNECTED && millis() - lastOk > 120000UL && millis() - lastRedial > 120000UL) {
+    lastRedial = millis();
+    Serial.println("check-ins failing, re-dialling Wi-Fi");
+    WiFi.disconnect();
+    if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str()); else WiFi.begin();
+  }
   if (!pendingVerify && millis() - lastOk > OFFLINE_REBOOT_MS) { Serial.println("restart: offline too long"); delay(200); ESP.restart(); }
 
   delay(20);

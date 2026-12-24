@@ -284,7 +284,7 @@ function device_(q) {
     line = ledLine_(g, rec.rec);
     cache.put('LED_' + g, line, LED_CACHE_S);
   }
-  let body = line;
+  let body = boxLine_(g, line, q.fw);
   if (cache.get('OTA_' + g)) { body += '\nupdate'; cache.remove('OTA_' + g); }
   return text_(body);
 }
@@ -293,7 +293,16 @@ function ledLine_(g, rec) {
   const ov = (getConfig_()[g] || {}).override;
   if (ov && (!ov.until || ov.until > Date.now())) return 'v1 ' + [ov.pattern, ov.r, ov.g, ov.b, ov.period].join(' ');
   const name = g === 'juice' ? juiceLook_(rec.state, rec.meta) : puzzleLook_(rec.state, rec.meta);
-  return 'v1 ' + dim_(LOOKS[name] || LOOKS.off, (getConfig_()[g] || {}).bright).join(' ');
+  return 'v1 ' + (LOOKS[name] || LOOKS.off).join(' ');
+}
+
+/** The light line as one box gets it: v7+ boxes dim everything themselves (their own flashes too),
+ *  so they get the brightness as a 6th number; older boxes get the colour already dimmed. */
+function boxLine_(g, line, fw) {
+  const pct = Math.max(5, Math.min(100, Number((getConfig_()[g] || {}).bright) || 100));
+  const p = line.split(' ');   // v1 pattern r g b period
+  if (Number(fw) >= 7) return line + ' ' + pct;
+  return ['v1'].concat(dim_(p.slice(1), pct)).join(' ');
 }
 
 /** Brightness (Setup tab, % per box) scales the colour; a channel that was on never drops to 0, so the hue holds. */
