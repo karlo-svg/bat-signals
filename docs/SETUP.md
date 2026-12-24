@@ -27,7 +27,7 @@ About 30 minutes the first time. You need: a Google account, Chrome on a compute
 5. In the function menu at the top (next to *Debug*), choose **setup** and click **Run**. Google asks for permission: **Review permissions** → pick your account → **Advanced** → **Go to Bat Signals (unsafe)** → **Allow**. (It's "unsafe" only because you wrote it yourself and Google hasn't reviewed it.)
 6. **Deploy → New deployment**. Click the ⚙️ next to *Select type* → **Web app**. Set *Execute as* **Me** and *Who has access* **Anyone**. Click **Deploy** and copy the **Web app URL** (it ends in **/exec**). "Anyone" is what lets the recipients and the boxes reach it without signing in. On a Google Workspace account, if *Anyone* isn't offered, your Workspace admin settings are blocking public web apps.
 7. Choose **showLinks** in the function menu, click **Run**, and open the **Execution log** at the bottom. Open the **control page** link (it may end in /dev at this point; that's fine for you, signed in).
-8. On the control page, tab **⚙️ Setup**: paste the **/exec Web app URL** from step 6 into **Web app address**. This is what makes every link and email public; until it's saved, a red warning shows at the top. Then type the names and the three email addresses (each one sits under its gift: 🍊 JuiceTracker or 🧩 Pun-nett Square), tap **Save**, then tap each **Test email** button and check the inboxes (look in spam the first time). The links in the 🔗 Links card now end in /exec: bookmark the control page link from there on your phone.
+8. On the control page, tab **⚙️ Setup**: paste the **/exec Web app URL** from step 6 into **Web app address**. This is what makes every link and email public; until it's saved, a red warning shows at the top. Then type the names and the three email addresses (each one sits under its gift: 🍊 JuiceTracker or 🧩 Pun-nett Square). **Until handover, use your own addresses for both recipients**, so nobody gets test emails before the gift. Check the time zone is right (e.g. America/Los_Angeles). Tap **Save**, then tap each **Test email** button and check the inboxes (look in spam the first time). If Google refuses an email, the page says so and lists it under **Email problems**. The links in the 🔗 Links card now end in /exec: bookmark the control page link from there on your phone.
 9. Open each person's page link once on your phone to check it loads.
 
 **If you change the code later:** paste the changed file, save, then **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy**. That keeps every link the same. (A *New deployment* would make new links.)
@@ -37,36 +37,45 @@ About 30 minutes the first time. You need: a Google account, Chrome on a compute
 You load each board and give it its link once. At the recipient's home, only their Wi-Fi gets entered.
 
 1. Download the firmware: open the [newest firmware build](https://github.com/karlo-svg/bat-signals/actions/workflows/firmware.yml), click the top green run, scroll to **Artifacts**, download the **batsignal-v…** file and unzip it. You need `batsignal-first-flash.bin`.
-2. Plug the board into the computer with the USB-C port labelled **USB**. (The **COM** port may not power the board.)
+2. Plug the board into the computer with the USB-C port labelled **USB**. (The **COM** port may not power the board.) Only power one not-yet-set-up box at a time: both open a hotspot with the same name.
 3. Put the board in loading mode: **hold BOOT, tap RST, then let go of BOOT.** Boards straight from the factory need this every time; it's harmless otherwise.
 4. In Chrome, open **[ESP Tool](https://espressif.github.io/esptool-js/)**. Click **Connect** and pick the port that appeared. Under *Program*, set **Flash Address** to `0x0`, choose `batsignal-first-flash.bin`, and click **Program**. Wait for *Leaving...* (about a minute), then tap **RST**.
    - Loading `batsignal-first-flash.bin` wipes the box's saved link and Wi-Fi. That's fine on a new board.
-5. The light glows dim blue: the setup hotspot is open.
-6. On your phone, join the Wi-Fi **BatSignal-Setup** (password `batsignal`). The setup page opens (or browse to 192.168.4.1) → **Configure WiFi**.
-7. Paste **that box's board link** from the control page (Setup tab → 🔗 Links, under 🍊 JuiceTracker or 🧩 Pun-nett Square). For a test at your place, also pick your own Wi-Fi and its password. Save.
+5. The light glows dim blue: the setup hotspot is open. (No light at all? The hotspot still opens: in the form below, set LED pin to 38.)
+6. Join the Wi-Fi **BatSignal-Setup** (password `batsignal`) from a phone or laptop. The setup page opens (or browse to 192.168.4.1) → **Configure WiFi**. If your phone is sharing its hotspot, use the laptop for this.
+7. Paste **that box's board link** from the control page (Setup tab → 🔗 Links, under 🍊 JuiceTracker or 🧩 Pun-nett Square), pick a Wi-Fi to test on (2.4 GHz networks only) and its password. Save. The link is kept as soon as you tap Save. Still dim blue a minute later means the Wi-Fi name or password was wrong: join BatSignal-Setup again and redo it.
 8. The light goes amber, then off: it's online. On the control page that gift should say **box online**. Press the button once to check that the right email arrives.
 9. Do the other board the same way with **its** board link. Pasting the wrong link swaps the gifts, so check that each box shows as online on the right tab.
 
+### Before you leave for the handover
+
+On the control page, Setup tab: swap in that person's real email address and Save. Then **Start a gift over** for that gift (type START OVER), so your test runs disappear. (Starting over also resets the fridge to everything in stock.)
+
 ### At the recipient's home (Wi-Fi only)
 
-1. Plug the box into a USB charger. If it had your Wi-Fi saved, **hold the button 12 seconds, until the light turns solid blue, then let go.** It forgets the Wi-Fi but keeps its link. (Don't hold past 30 seconds: the light blinks red near the end, and at 30 seconds it forgets the link too.)
-2. The light glows dim blue. On your phone, join **BatSignal-Setup** (password `batsignal`) → **Configure WiFi**.
-3. Pick their Wi-Fi and type its password. The link is already filled in: leave it alone and tap **Save**.
-4. Amber, then off: done. Press the button once to check.
+1. **Turn your phone's hotspot off.** Otherwise a box that knows it may join it, look fine, and go offline when you leave.
+2. Plug the box into a USB charger (don't press the button while plugging in). **Always hold the button 12 seconds, until the light turns solid blue, then let go.** It forgets your Wi-Fi but keeps its link.
+3. The light glows dim blue. On your phone, join **BatSignal-Setup** (password `batsignal`) → **Configure WiFi**.
+4. Pick **their** Wi-Fi (2.4 GHz) and type its password. The link is already filled in: leave it alone and tap **Save**.
+5. Amber, then off: done. Check the control page shows the box online.
+6. With them: open their page link on their phone and add it to the Home Screen. Press the button together, find the email (check spam, and mark it "not spam"), and open it.
 
-If the wrong link was pasted, the same 12-second hold reopens the form, where you can paste the right link.
+If the wrong link was pasted, the same 12-second hold reopens the form, where you can paste the right link. Letting go between 5 and 12 seconds cancels: nothing is sent.
+
+**If something goes wrong later:** a slow dim red blink means the box can't reach the internet (it keeps retrying and restarts itself every 15 minutes). New Wi-Fi password at their place? Do the 12-second hold and steps 3-5 again. The **Press the button (test)** button on your control page works as a remote press on the real gift.
 
 ## Part 3. Try it
 
 - **Juice box:** press the button → the light sparkles amber and the juice inbox gets "The juice bar is open". Play for a glass → you get "Juice request" with **Juice in progress** / **Missing ingredients** buttons. Light: solid amber → breathing amber → green when delivered.
 - **Puzzle box:** press → amber light, and the puzzle inbox gets "Your first case is ready". Day 1 is a guided warm-up, then the real case. Light: breathing blue while waiting, breathing green when solved, rainbow after a week.
-- A long press counts the same as a short one. A 12-second hold (solid blue, then let go) forgets only the Wi-Fi. A 30-second hold forgets everything.
+- A long press counts the same as a short one. Letting go between 5 and 12 seconds cancels. A 12-second hold (solid blue, then let go) forgets only the Wi-Fi. A 30-second hold forgets everything, but only in the first 5 minutes after plugging in, so nothing leaning on the button can wipe it later.
+- A box that's dark and unresponsive right after plugging in: make sure nothing is pressing the button, then unplug and plug in again.
 
 ## Part 4. Your test copy (optional, about 5 minutes)
 
 A second, separate copy for trying things without touching the real gifts. It has its own links, its own saved progress and its own email settings, so nothing you do there reaches the real recipients' pages, boxes or inboxes. Every page in it has a yellow **🧪 TEST COPY** strip, and every email subject starts with **[TEST]**.
 
-1. Finish Part 1 first, so the live project has run `setup` at least once.
+1. Finish Part 1 first, so the live project has run `setup` at least once. In the copy, run **makeTestCopy**, not `setup`.
 2. In the live project, click ⓘ **Overview** on the left, then the **Make a copy** icon (two pages) at the top right. The copy opens in a new tab; rename it **Bat Signals TEST**.
 3. In the **copy**, choose **makeTestCopy** in the function menu and click **Run** (approve permissions again). It wipes anything carried over from the live project and gives the copy new links. It refuses to run in the live project.
 4. In the copy: **Deploy → New deployment → Web app**, Execute as **Me**, access **Anyone**, Deploy.

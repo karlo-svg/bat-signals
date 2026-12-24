@@ -56,45 +56,13 @@ The colours live in `LOOKS`, `juiceLook_` and `puzzleLook_` in `relay/Code.gs`; 
 ### The button
 
 - **Short press**: request (juice / summons).
-- **Long press (1.2 s, you'll see a white double flash)**: the variant: *make it a double* / *puzzle emergency*. Pressing again while a request is open upgrades it.
+- **Long press (1.2 s, white double flash)**: counts the same as a short press.
 - **Hold 12 s, then let go** (light turns solid blue at 12 s): forget the Wi-Fi only and reopen the setup hotspot. The box keeps its link, so at a new home only the Wi-Fi needs entering.
-- **Hold 30 s** (light blinks red from 22 s): forget everything, link included.
+- **Hold 30 s** (light blinks red from 22 s), only in the first 5 minutes after plugging in: forget everything, link included.
 
 ## Setup
 
-### 1. Relay (once, about 10 minutes)
-
-1. At [script.google.com](https://script.google.com), create a project called *Bat Signals*.
-2. Add every file from `relay/`: the script files `Code`, `RulesJuice` and `RulesPuzzle` (paste each `.gs`), and the HTML files `Shared`, `Standin` and `Admin` (named exactly that). When the game pages are ready they are added as HTML files `Page_juice` and `Page_puzzle`; until then the stand-in page is served. In Project Settings, tick *Show "appsscript.json"* and paste in `relay/appsscript.json`.
-3. Select `setup` and press **Run**. Approve the permissions (send email as you).
-4. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Copy the URL.
-5. Run `showLinks` and open the **control page** link on your phone. Bookmark it.
-6. In **⚙️ Setup**, enter the names and the three email addresses (yours and each recipient's), then use the *Test email* buttons. Names and addresses live only in the script's private settings, never in this repo.
-7. Before handing the gifts over, **Start a gift over** clears your test runs.
-
-Later code changes: **Deploy → Manage deployments → edit → Version: New version**, so the URL stays the same. If either game page's rules change, run `node tools/build-rules.mjs <juicer folder> <pun-nett-square folder>` and paste the two regenerated `Rules*.gs` files.
-
-### 2. Boards (once per board, over USB)
-
-The first upload must be over USB; every later update comes over the internet.
-
-**Option A, Arduino IDE.** Install *esp32 by Espressif* (version 4.0.0, the one CI builds with) and the *WiFiManager* library by tzapu. Pick **ESP32S3 Dev Module**, then **Flash Size 16MB**, **Partition Scheme "16M Flash (3MB APP/9.9MB FATFS)"**, **PSRAM "OPI PSRAM"**. Open `firmware/batsignal/batsignal.ino` and upload through the **UART/COM** USB-C port.
-
-> The partition scheme matters: it's set by the first USB upload, and every future over-the-air update has to fit it.
-
-**Option B, no Arduino.** Download `batsignal-first-flash.bin` from the latest release (or from the *batsignal-v1* artifact of the newest **Actions → firmware** run) and write it at address `0x0` with [ESP Web Flasher](https://espressif.github.io/esptool-js/) in Chrome.
-
-### 3. Wi-Fi at the recipient's home
-
-1. Plug the box in. The light glows dim blue.
-2. On your phone, join the **BatSignal-Setup** Wi-Fi (password `batsignal`), and the setup page opens (or browse to 192.168.4.1).
-3. Pick their home Wi-Fi and enter its password, then paste that box's **board link** from the control page. Leave the LED pin at 48 (try 38 if the light stays dark) and the update channel at `stable`.
-4. An amber glow means it's connected. Press the button and check your email.
-5. **Check it's the right box:** on the control page, the right gift should say *board online*, and the email subject should name the right person. Pasting the other box's link is the one setup mistake that would swap the two gifts.
-
-The hotspot only opens on a box that hasn't been set up yet (or after a 12-second hold, which keeps its link). If the home router is down, a set-up box quietly keeps retrying instead of opening a hotspot.
-
-The spare board: give it either board link (presses will act like that gift, which is handy for testing) and set its update channel to `test`.
+Follow [docs/SETUP.md](docs/SETUP.md): the relay, loading the boards, the handover at the recipient's home, and the optional test copy.
 
 ## Updating the firmware (no visit needed)
 
@@ -108,7 +76,7 @@ Safety nets: the download only comes from this repo's GitHub releases, over HTTP
 
 LeMotech ABS box, inside 75 × 45 × 20 mm.
 
-1. Stick the board flat on thin 3M foam tape with the USB-C end against a short wall. Notch that wall for the cable. Use the port that powers it (the one marked UART/COM on most boards).
+1. Stick the board flat on thin 3M foam tape with the USB-C end against a short wall. Notch that wall for the cable. Use the USB-C port marked **USB** (on some boards the COM port doesn't power it).
 2. Drill an 8–10 mm hole in the lid over **BOOT** (centred, so presses don't land on RST). A pencil eraser or a cut-down bottle cap makes a nice plunger.
 3. Drill a 3–5 mm hole over the RGB LED and fill it from inside with clear hot glue for a frosted status window.
 4. Label the lid: **PRESS FOR JUICE** / **SUMMON THE PUZZLER**.

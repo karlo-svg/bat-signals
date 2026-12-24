@@ -26,7 +26,7 @@
 
   Arduino IDE: "esp32 by Espressif" 4.0.0 and "WiFiManager" by tzapu.
   Board: ESP32S3 Dev Module, Flash Size 16MB, Partition Scheme
-  "16M Flash (3MB APP/9.9MB FATFS)", PSRAM "OPI PSRAM". Upload over the UART port.
+  "16M Flash (3MB APP/9.9MB FATFS)", PSRAM "OPI PSRAM". Upload over the port marked USB.
 */
 
 #include <WiFi.h>
