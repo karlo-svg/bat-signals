@@ -40,7 +40,7 @@
 #include <esp_system.h>
 
 // ---------------- settings ----------------
-#define FW_VERSION 8                       // bump for every release
+#define FW_VERSION 9                       // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
