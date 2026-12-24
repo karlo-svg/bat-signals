@@ -35,6 +35,11 @@
 <body>
 <div class="wrap">
   <h1>🦇 Bat Signal HQ</h1>
+  <div class="card hidden" id="testBar" style="background:#ffe14d;color:#1a1400;border:0">
+    <div style="font-weight:900">🧪 TEST COPY</div>
+    <div class="tiny" id="tDay" style="margin-top:2px"></div>
+    <div class="grid2" style="margin-top:8px"><button class="b" id="tNext" style="background:#1a1400;color:#ffe14d">Go to tomorrow</button><button class="b" id="tBack" style="background:#fff6b8;color:#1a1400">Back to real today</button></div>
+  </div>
   <div class="tabs">
     <button data-tab="juice" class="on">🍊 <span id="nJ">Juice</span><span id="aJ"></span></button>
     <button data-tab="puzzle">🧩 <span id="nP">Puzzle</span><span id="aP"></span></button>
@@ -104,6 +109,8 @@
 <script>
   let V = null;
   const LIVE = 90 * 1000;
+  $('#tNext').onclick = e => admin(e.target, 'adminClock', {}, 'It is now tomorrow (pretend)');
+  $('#tBack').onclick = e => admin(e.target, 'adminClock', { back: true }, 'Back to real today');
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
     ['juice', 'puzzle', 'setup'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
@@ -156,6 +163,8 @@
       $('#nK').value = C.names.karlo; $('#nJu').value = C.names.juice; $('#nPu').value = C.names.puzzle;
       $('#eK').value = C.emails.karlo; $('#eJ').value = C.emails.juice; $('#eP').value = C.emails.puzzle; $('#tz').value = C.tz;
     }
+    $('#testBar').classList.toggle('hidden', !v.canTime);
+    $('#tDay').textContent = `Pretend date: ${v.today}` + (v.shiftDays ? ` (${v.shiftDays} day${v.shiftDays === 1 ? '' : 's'} ahead)` : ' (real today)') + '. Nothing here touches the real gifts.';
     $('#quota').textContent = `Emails left today: ${v.mailLeft} · today is ${v.today} (${C.tz})`;
     const L = v.links;
     $('#links').innerHTML = '<h2>🔗 Links</h2><div class="tiny muted">Tap a link to copy it.</div>' + ['juice', 'puzzle'].map(g =>

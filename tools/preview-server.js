@@ -15,9 +15,10 @@ const PORT = +process.env.PORT || 8787;
 const BASE = `http://localhost:${PORT}/exec`;
 
 const props = {}, cache = {}, sent = [];
+let scriptId = 'preview-live';
 const out = (content, mime) => ({ content, mime,
   setMimeType(m) { this.mime = m; return this; }, setTitle() { return this; }, addMetaTag() { return this; },
-  setFaviconUrl() { return this; }, getContent() { return this.content; } });
+  setFaviconUrl() { return this; }, getContent() { return this.content; }, setContent(c) { this.content = c; return this; } });
 
 // Stand-in for google.script.run, so pages built for Apps Script work here (calls go to POST /api).
 const RUN_SHIM = `<script>if(!window.google)window.google={script:{get run(){let ok=()=>{},no=()=>{};const r={withSuccessHandler(f){ok=f;return r},withFailureHandler(f){no=f;return r},api(token,action,args){fetch('/api',{method:'POST',body:JSON.stringify({token,action,args})}).then(x=>x.json()).then(j=>j.error?no(new Error(j.error)):ok(j.result),no)}};return r}}};</script>`;
@@ -41,6 +42,7 @@ const ctx = vm.createContext({
   PropertiesService: { getScriptProperties: () => ({
     getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); },
     setProperties: o => { for (const k in o) props[k] = String(o[k]); }, deleteProperty: k => { delete props[k]; },
+    deleteAllProperties: () => { for (const k in props) delete props[k]; },
     getProperties: () => ({ ...props }) }) },
   Utilities: { formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
   CacheService: { getScriptCache: () => ({
@@ -51,7 +53,7 @@ const ctx = vm.createContext({
   MailApp: { getRemainingDailyQuota: () => 100 - sent.length,
     sendEmail: m => { sent.push(m); console.log(`\n📧 ${m.subject}\n   ${m.body.split('\n')[0]}`); } },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'you@example.com' }) },
-  ScriptApp: { getService: () => ({ getUrl: () => BASE }) },
+  ScriptApp: { getService: () => ({ getUrl: () => BASE }), getScriptId: () => scriptId },
   ContentService: { createTextOutput: s => out(s, 'text/plain'), MimeType: { TEXT: 'text/plain' } },
   HtmlService: { createTemplateFromFile: template,
     createHtmlOutputFromFile: f => out(fs.readFileSync(path.join(RELAY, f + '.html'), 'utf8'), 'text/html'),   // throws if missing, like Apps Script
@@ -62,7 +64,12 @@ const ctx = vm.createContext({
 for (const f of fs.readdirSync(RELAY).filter((f) => f.endsWith('.gs')).sort((a, b) => (a.startsWith('Rules') ? -1 : 0) - (b.startsWith('Rules') ? -1 : 0))) {
   vm.runInContext(fs.readFileSync(path.join(RELAY, f), 'utf8'), ctx, { filename: f });
 }
+props.PREVIEW = '1';   // lets the preview move its clock like the test copy
 ctx.setup();
+if (process.env.TEST_COPY) {   // TEST_COPY=1 node tools/preview-server.js: behave like a copy made with makeTestCopy
+  try { ctx.makeTestCopy(); throw new Error('makeTestCopy ran in the live project'); } catch (e) { if (!/LIVE project/.test(e.message)) throw e; }
+  scriptId = 'preview-copy'; ctx.makeTestCopy();
+}
 ctx.__sent = sent;
 
 http.createServer((req, res) => {

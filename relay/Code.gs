@@ -46,7 +46,7 @@ function juiceLook_(s, meta) {
   if (o && o.status === 'making') return 'amberBreathe';     // being made
   if (o && o.status === 'missing') return 'blueBreathe';     // waiting on groceries (the drinker's move)
   if (o && o.status === 'bought') return 'blue';             // groceries bought, waiting on the juicer
-  if (meta.deliveredAt && Date.now() - meta.deliveredAt < READY_GREEN_MS) return 'greenPulse';  // juice is ready
+  if (meta.deliveredAt && now_() - meta.deliveredAt < READY_GREEN_MS) return 'greenPulse';  // juice is ready
   if (!o && s.light === 'pressed') return 'amberSparkle';    // pressed: go play for a juice
   return 'off';
 }
@@ -55,7 +55,7 @@ function juiceLook_(s, meta) {
 function puzzleLook_(s, meta) {
   if (s.ready) return 'party';                                // reward ready to claim
   if (s.today) return 'greenBreathe';                         // solved today
-  if (s.pressed) return meta.pressedAt && Date.now() - meta.pressedAt < PRESS_AMBER_MS ? 'amber' : 'blueBreathe';
+  if (s.pressed) return meta.pressedAt && now_() - meta.pressedAt < PRESS_AMBER_MS ? 'amber' : 'blueBreathe';
   return 'off';
 }
 
@@ -68,12 +68,32 @@ function setup() {
     setProps_({ KEYS: JSON.stringify(k) });
   }
   if (!prop_('CONFIG')) setProps_({ CONFIG: JSON.stringify(defaultConfig_()) });
+  if (!prop_('HOME_ID')) setProps_({ HOME_ID: ScriptApp.getScriptId() });   // lets makeTestCopy tell the live project from a copy
   GIFTS.forEach(g => { if (!loadRec_(g)) saveRec_(g, freshRec_(g)); });
   MailApp.getRemainingDailyQuota();   // asks for mail permission now, not on the first press
   showLinks();
 }
 
+/**
+ * Run ONLY in a copy of the live project (File → Make a copy). Turns that copy into the test copy:
+ * new links and board keys, blank emails, fresh gifts, a TEST banner on every page, [TEST] on every
+ * email, and a "go to tomorrow" button. Nothing in it can reach the live project's data or emails.
+ */
+function makeTestCopy() {
+  const home = prop_('HOME_ID');
+  if (home && home === ScriptApp.getScriptId()) throw new Error('This is the LIVE project. Make a copy first (File → Make a copy), then run makeTestCopy in the copy.');
+  if (!home && getKeys_().admin && !prop_('TEST_COPY')) throw new Error('This project was set up before test copies existed. Run setup once here, then copy it, then run makeTestCopy in the copy.');
+  PropertiesService.getScriptProperties().deleteAllProperties();   // drops anything copied over from the live project
+  PROPS_ = null;
+  setProps_({ TEST_COPY: '1', HOME_ID: ScriptApp.getScriptId() });
+  setup();
+  Logger.log('🧪 This is now the TEST copy. Deploy it as its own web app, then run showLinks.');
+}
+
+function testing_() { return prop_('TEST_COPY') === '1' || prop_('PREVIEW') === '1'; }
+
 function showLinks() {
+  if (prop_('TEST_COPY') === '1') Logger.log('🧪 TEST COPY: these links are for testing only, never for the real recipients.');
   const L = links_();
   Logger.log('Karlo, control page (bookmark it): ' + L.admin);
   GIFTS.forEach(g => {
@@ -143,7 +163,12 @@ function page_(file, title, token, gift, as) {
   // Everything the page needs on first paint, so it shows something before it calls home.
   t.boot = JSON.stringify(gift ? bootFor_(gift, as) : { role: 'admin' }).replace(/</g, '\\u003c');
   t.token = token;
-  return t.evaluate()
+  const out = t.evaluate();
+  if (prop_('TEST_COPY') === '1') {
+    out.setContent(out.getContent().replace(/<body([^>]*)>/i, '<body$1><div role="note" style="position:fixed;z-index:2147483647;left:0;right:0;bottom:0;padding:6px 10px;background:#ffe14d;color:#1a1400;font:800 13px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none">🧪 TEST COPY: practice data, nothing here reaches the real gifts</div>'));
+    title = '🧪 TEST ' + title;
+  }
+  return out
     .setTitle(title)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
@@ -288,7 +313,7 @@ function api(token, action, args) {
       if ((type === 'read' || type === 'seen') && as !== 'karlo' && (args.data || {}).who !== 'drinker') throw new Error('Not allowed');
       const before = rec.state.ledger.length;
       rec.state = JuiceRules.act(rec.state, type, args.data);
-      if (rec.state.ledger.length > before && ['deliver', 'log', 'count', 'settle'].indexOf(type) >= 0) rec.meta.deliveredAt = Date.now();
+      if (rec.state.ledger.length > before && ['deliver', 'log', 'count', 'settle'].indexOf(type) >= 0) rec.meta.deliveredAt = now_();
       return;
     }
     const allowed = as === 'karlo' ? PUZZLE_KARLO : PUZZLE_PLAYER;
@@ -313,7 +338,7 @@ function puzzleAct_(rec, type, d) {
     const result = { ci: s.next, total: Math.max(0, Math.min(1000, Number(r.total) || 0)) };
     Object.keys(r).forEach(k => { if (!(k in result) && JSON.stringify(r[k]).length < 2000) result[k] = r[k]; });
     rec.state = PuzzleRules.solveToday(s, result);
-    rec.meta.solvedAt = Date.now();
+    rec.meta.solvedAt = now_();
     return;
   }
   if (type === 'claim') { if (s.ready) rec.state = Object.assign({}, s, { stage: 'reward' }); return; }
@@ -351,7 +376,7 @@ function emailAction_(q, role) {
     } else if (q.do === 'count') {
       const before = s.ledger.length;
       rec.state = JuiceRules.act(s, 'count', q.id);
-      if (rec.state.ledger.length > before) { rec.meta.deliveredAt = Date.now(); msg = '📒 Counted. It\'s in the ledger.'; }
+      if (rec.state.ledger.length > before) { rec.meta.deliveredAt = now_(); msg = '📒 Counted. It\'s in the ledger.'; }
       else msg = 'Already counted.';
     } else msg = 'Unknown action.';
   });
@@ -379,10 +404,9 @@ function juiceLetter_(m) {
   const R = JuiceRules, L = links_(), D = who_('juice'), M = getConfig_().names.karlo, o = m.order || {};
   const page = L.juice.portal, desk = L.juice.desk;
   const act = (what, extra) => `${desk}&do=${what}${extra || ''}`;
-  const recipe = o.items ? R.recipe(o).concat(o.crushed ? ['1 rubber duck'] : []).map(x => '• ' + x).join('\n') : '';
-  const w = o.wasted ? Object.keys(o.wasted).filter(id => o.wasted[id] > 0).map(id => R.amount(id, o.wasted[id])) : [];
-  const wasted = w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1];
-  const note = o.crushed ? `${D} lost to the press, so it comes with a rubber duck in it.${wasted ? ' Also wasted: ' + wasted + '.' : ''}` : (o.items ? R.warning(o.items, o.ginger) || '' : '');
+  const extras = o.extras ? Object.keys(o.extras).filter(id => o.extras[id] > 0).map(id => R.amount(id, o.extras[id])) : [];
+  const recipe = o.items ? R.recipe(o).concat(extras).map(x => '• ' + x).join('\n') : '';
+  const note = o.crushed ? `${D} ran out of time, so the press squeezed everything in the crate into one glass. Good luck.` : (o.items ? R.warning(o.items, o.ginger) || '' : '');
   switch (m.type) {
     case 'open': return { subject: 'The juice bar is open', body: `You pressed the button. Now tell ${M} what you want by playing for it.`, buttons: [['Make my juice', page]] };
     case 'order': return { subject: `Juice request: ${o.name}`,
@@ -429,7 +453,7 @@ function mail_(to, subject, body, buttons) {
   const btns = buttons.map(b => `<p style="margin:10px 0"><a href="${esc_(b[1])}" style="display:inline-block;background:#1b1b1f;color:#fff;padding:13px 20px;border-radius:12px;text-decoration:none;font-weight:700">${esc_(b[0])}</a></p>`).join('');
   try {
     MailApp.sendEmail({
-      to: addr, subject, name: from,
+      to: addr, subject: (prop_('TEST_COPY') === '1' ? '[TEST] ' : '') + subject, name: from,
       body: body + '\n\n' + buttons.map(b => b[0] + ': ' + b[1]).join('\n'),
       htmlBody: `<div style="font:16px/1.45 system-ui,-apple-system,sans-serif;max-width:520px">${esc_(body).replace(/\n/g, '<br>')}${btns}</div>`,
     });
@@ -461,10 +485,16 @@ function adminApi_(action, a) {
   } else if (action === 'adminStartOver') {
     if (a.confirm !== 'START OVER') throw new Error('Type START OVER to confirm.');
     withLock_(() => saveRec_(a.gift, freshRec_(a.gift)));
+  } else if (action === 'adminClock') {                           // test copy only: move the calendar
+    if (!testing_()) throw new Error('Only the test copy can change the date.');
+    const shift = a.back ? 0 : Number(prop_('CLOCK_SHIFT_MS') || 0) + 86400000;
+    setProps_({ CLOCK_SHIFT_MS: String(shift) });
+    GIFTS.forEach(g => CacheService.getScriptCache().remove('LED_' + g));
   } else if (action !== 'adminView') throw new Error('Unknown request: ' + action);
 
   const cache = CacheService.getScriptCache();
-  const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), today: today_() };
+  const out = { config: getConfig_(), links: links_(), mailLeft: MailApp.getRemainingDailyQuota(), today: today_(),
+               test: prop_('TEST_COPY') === '1', canTime: testing_(), shiftDays: Math.round(Number(prop_('CLOCK_SHIFT_MS') || 0) / 86400000) };
   GIFTS.forEach(g => {
     let cur = current_(g);
     if (cur.rolled) cur = { rec: change_(g, () => ({ save: true })) };
@@ -488,8 +518,8 @@ function prop_(k) { const v = props_()[k]; return v == null ? null : v; }
 function setProps_(o) { PropertiesService.getScriptProperties().setProperties(o); Object.assign(props_(), o); }
 function delProp_(k) { PropertiesService.getScriptProperties().deleteProperty(k); delete props_()[k]; }
 
-// CLOCK_SHIFT_MS exists only for the local preview's "go to tomorrow" button; leave it unset in Apps Script.
-function now_() { return Date.now() + Number(prop_('CLOCK_SHIFT_MS') || 0); }
+// CLOCK_SHIFT_MS moves the calendar in the test copy and the local preview only; the live project ignores it.
+function now_() { return Date.now() + (testing_() ? Number(prop_('CLOCK_SHIFT_MS') || 0) : 0); }
 function today_() { return Utilities.formatDate(new Date(now_()), getConfig_().tz || 'America/Los_Angeles', 'yyyy-MM-dd'); }
 function dayIndex_(a, b) {
   const t = s => { const p = s.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };

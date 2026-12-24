@@ -200,6 +200,7 @@ var JuiceRules = (() => {
     "!sock": {
       label: "A sock",
       it: "the sock",
+      name: "Sock",
       many: "socks",
       junk: true,
       juice: "#f4e9ee",
@@ -208,6 +209,7 @@ var JuiceRules = (() => {
     "!duck": {
       label: "A rubber duck",
       it: "the duck",
+      name: "Duck",
       many: "rubber ducks",
       junk: true,
       juice: "#ffd83d",
@@ -216,6 +218,7 @@ var JuiceRules = (() => {
     "!clock": {
       label: "An alarm clock",
       it: "the alarm clock",
+      name: "Alarm Clock",
       many: "alarm clocks",
       junk: true,
       juice: "#9adbe0",
@@ -224,6 +227,7 @@ var JuiceRules = (() => {
     "!onion": {
       label: "An onion",
       it: "the onion",
+      name: "Onion",
       many: "onions",
       juice: "#e9dcc0",
       flesh: "#fbf6e6",
@@ -232,6 +236,7 @@ var JuiceRules = (() => {
     "!coconut": {
       label: "A coconut",
       it: "the coconut",
+      name: "Coconut",
       many: "coconuts",
       juice: "#f3ece4",
       flesh: "#ffffff",
@@ -323,8 +328,8 @@ var JuiceRules = (() => {
   var missingFor = (s, o) => needs(o).filter((id) => !s.fridge.includes(id));
   var stale = (s) => !!s.order && s.order.day < s.day;
   var finish = (s, day, signed = null) => {
-    const { no, name, items, ginger, crushed } = s.order;
-    return { ...s, order: null, ledger: [...s.ledger, { no, name, items, ginger, crushed, day, signed, review: null }] };
+    const { no, name, items, ginger, crushed, extras } = s.order;
+    return { ...s, order: null, ledger: [...s.ledger, { no, name, items, ginger, crushed, extras, day, signed, review: null }] };
   };
   var drop = (s, why) => send({ ...s, order: null }, "maker", "closed", { order: s.order, why });
   var RULES = {
@@ -337,7 +342,7 @@ var JuiceRules = (() => {
     // A full glass is an order. There is no separate send step to forget.
     order(s, o) {
       if (s.order) return s;
-      const order = { no: s.nextNo, name: o.name, items: o.items, ginger: !!o.ginger, aim: o.aim || null, crushed: !!o.crushed, wasted: o.wasted || null, day: s.day, status: "waiting", missing: [] };
+      const order = { no: s.nextNo, name: o.name, items: o.items, ginger: !!o.ginger, aim: o.aim || null, crushed: !!o.crushed, sliced: o.sliced || null, extras: o.extras || null, day: s.day, status: "waiting", missing: [] };
       return send({ ...s, order, nextNo: s.nextNo + 1, play: null, flat: null, light: "off" }, "maker", "order", { order });
     },
     // The drinker changes his mind. Fine until the juicer is running.
@@ -392,8 +397,8 @@ var JuiceRules = (() => {
     count(s, id) {
       const m = s.mail.maker.find((x) => x.id === id && x.type === "closed");
       if (!m || s.ledger.some((e) => e.no === m.order.no)) return s;
-      const { no, name, items, ginger, crushed, day } = m.order;
-      return send({ ...s, ledger: [...s.ledger, { no, name, items, ginger, crushed, day, signed: null, review: null }] }, "drinker", "delivered", { order: m.order });
+      const { no, name, items, ginger, crushed, extras, day } = m.order;
+      return send({ ...s, ledger: [...s.ledger, { no, name, items, ginger, crushed, extras, day, signed: null, review: null }] }, "drinker", "delivered", { order: m.order });
     },
     unlog(s, no) {
       return { ...s, ledger: s.ledger.filter((e) => e.no !== no || e.signed) };
@@ -663,6 +668,7 @@ var JuiceRules = (() => {
     "!sock": {
       label: "A sock",
       it: "the sock",
+      name: "Sock",
       many: "socks",
       junk: true,
       juice: "#f4e9ee",
@@ -671,6 +677,7 @@ var JuiceRules = (() => {
     "!duck": {
       label: "A rubber duck",
       it: "the duck",
+      name: "Duck",
       many: "rubber ducks",
       junk: true,
       juice: "#ffd83d",
@@ -679,6 +686,7 @@ var JuiceRules = (() => {
     "!clock": {
       label: "An alarm clock",
       it: "the alarm clock",
+      name: "Alarm Clock",
       many: "alarm clocks",
       junk: true,
       juice: "#9adbe0",
@@ -687,6 +695,7 @@ var JuiceRules = (() => {
     "!onion": {
       label: "An onion",
       it: "the onion",
+      name: "Onion",
       many: "onions",
       juice: "#e9dcc0",
       flesh: "#fbf6e6",
@@ -695,6 +704,7 @@ var JuiceRules = (() => {
     "!coconut": {
       label: "A coconut",
       it: "the coconut",
+      name: "Coconut",
       many: "coconuts",
       juice: "#f3ece4",
       flesh: "#ffffff",

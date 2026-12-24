@@ -50,6 +50,23 @@ About 30 minutes the first time. You need: a Google account, Chrome on a compute
 - **Puzzle box:** press → amber light, and the puzzle inbox gets "Your first case is ready". Day 1 is a guided warm-up, then the real case. Light: breathing blue while waiting, breathing green when solved, rainbow after a week.
 - A long press counts the same as a short one. Holding the button 12 seconds wipes the box's Wi-Fi so it can be set up again (the light blinks blue after 5 seconds as a warning).
 
+## Part 4. Your test copy (optional, about 5 minutes)
+
+A second, separate copy for trying things without touching the real gifts. It has its own links, its own saved progress and its own email settings, so nothing you do there reaches the real recipients' pages, boxes or inboxes. Every page in it has a yellow **🧪 TEST COPY** strip, and every email subject starts with **[TEST]**.
+
+1. Finish Part 1 first, so the live project has run `setup` at least once.
+2. In the live project, click ⓘ **Overview** on the left, then the **Make a copy** icon (two pages) at the top right. The copy opens in a new tab; rename it **Bat Signals TEST**.
+3. In the **copy**, choose **makeTestCopy** in the function menu and click **Run** (approve permissions again). It wipes anything carried over from the live project and gives the copy new links. It refuses to run in the live project.
+4. In the copy: **Deploy → New deployment → Web app**, Execute as **Me**, access **Anyone**, Deploy.
+5. Run **showLinks** in the copy. Bookmark its control page separately (it says 🧪 TEST COPY at the top).
+6. In the copy's ⚙️ Setup, put your own addresses in all three email boxes.
+
+What the test copy's control page adds:
+- **Go to tomorrow** / **Back to real today**: jump the pretend calendar a day at a time (midnight roll-over, the puzzle week, the juice streak).
+- The **Press the button (test)** buttons on each tab act like a box press, so no board is needed. The spare board can also use a test-copy board link.
+
+**Trying a change before it goes live:** paste the changed file into the TEST copy, save, then **Deploy → Manage deployments → ✏️ → New version**. Try it there. When it's right, paste the same file into the live project and make a new version there too.
+
 ## Before you hand them over
 
 On the control page, Setup tab: replace the test addresses with the real ones, Save, then **Start a gift over** (type START OVER) for each gift so your test runs disappear.
