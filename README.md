@@ -43,9 +43,10 @@ A small white box sits at a friend's home with one button and one status light. 
 | | breathing blue / solid blue | waiting on groceries / groceries bought |
 | | pulsing green (5 min) | juice is ready |
 | Puzzle | solid amber (1 min) | press received |
-| | breathing blue | today's puzzle is waiting |
-| | breathing green | solved today |
-| | rainbow | a week done: reward ready |
+| | breathing blue (until 5 min after the press, then off) | today's puzzle is waiting |
+| | red/blue siren, 3 s | pressed again while today's case is still unsolved |
+| | green brightens, blinks, fades out over 30 s, then off | solved today (v10+) |
+| | one quick rainbow, then off | a week done: reward ready (v10+) |
 | Both | slow dim red blink | can't reach the internet |
 | | magenta blink | the relay doesn't recognise this box: wrong board link pasted |
 | | dim blue | setup hotspot is open |

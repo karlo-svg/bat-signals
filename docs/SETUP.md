@@ -69,7 +69,7 @@ If the wrong link was pasted, the same 12-second hold reopens the form, where yo
 ## Part 3. Try it
 
 - **Juice box:** press the button → the light sparkles amber and the juice inbox gets "The juice bar is open". Play for a glass → you get "Juice request" with **Juice in progress** / **Missing ingredients** buttons. Light: solid amber → breathing amber → green when delivered.
-- **Puzzle box:** press → amber light, and the puzzle inbox gets "Your first case is ready". Day 1 is a guided warm-up, then the real case. Light: breathing blue while waiting, breathing green when solved, rainbow after a week.
+- **Puzzle box:** press → amber light, and the puzzle inbox gets "Your first case is ready". Day 1 is a guided warm-up, then the real case. Light: breathing blue for 5 minutes, a red/blue siren on a repeat press while the case is unsolved, a 30-second green fade when solved, one quick rainbow when a week is done (firmware v10+).
 - A long press counts the same as a short one. Letting go between 5 and 12 seconds cancels. A 12-second hold (solid blue, then let go) forgets only the Wi-Fi. A 30-second hold forgets everything, but only in the first 5 minutes after plugging in, so nothing leaning on the button can wipe it later.
 - A box that's dark and unresponsive right after plugging in: make sure nothing is pressing the button, then unplug and plug in again.
 

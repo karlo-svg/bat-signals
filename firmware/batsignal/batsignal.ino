@@ -40,7 +40,7 @@
 #include <esp_system.h>
 
 // ---------------- settings ----------------
-#define FW_VERSION 9                       // bump for every release
+#define FW_VERSION 10                      // bump for every release
 #define GH_REPO "karlo-svg/bat-signals"    // the only place updates come from
 const int  BUTTON_PIN = 0;                 // BOOT button
 const unsigned long LONG_PRESS_MS  = 1200;
@@ -68,7 +68,12 @@ bool   swapRG = false;
 String channel = "stable"; // "test" on the spare board
 
 // ---- light state ----
-enum Pattern { P_OFF, P_SOLID, P_BREATHE, P_PULSE, P_BLINK, P_RAINBOW, P_SPARKLE };
+enum Pattern { P_OFF, P_SOLID, P_BREATHE, P_PULSE, P_BLINK, P_RAINBOW, P_SPARKLE,
+               P_FX_SOLVED, P_FX_REWARD, P_FX_BOTH, P_FX_ANGRY };   // one-off shows the relay asks for (v10)
+volatile bool fxStarted = false;                         // a show began during this relay call
+const unsigned long FX_RAINBOW_MS = 3000;                // reward: one quick rainbow
+const unsigned long FX_SOLVED_MS  = 34500;               // solved: brighten 1.5 s, blink 3 s, fade out over 30 s
+const unsigned long FX_ANGRY_MS   = 3000;                // pressed again with today's case unsolved: red/blue siren
 struct Look { Pattern p; uint8_t r, g, b; uint16_t period; };
 Look look = { P_OFF, 0, 0, 0, 3000 };
 Look serverLook = look;
@@ -123,8 +128,28 @@ void setLook(const Look &l) { portENTER_CRITICAL(&lookMux); look = l; portEXIT_C
 void render() {
   unsigned long t = millis();
   portENTER_CRITICAL(&lookMux);
-  const Look L = (t - overlayStart < overlayMs) ? overlay : look;
+  const bool inOverlay = t - overlayStart < overlayMs;
+  const Look L = inOverlay ? overlay : look;
+  const unsigned long e = t - overlayStart;   // how far into a one-off show
   portEXIT_CRITICAL(&lookMux);
+  if (inOverlay && L.p == P_FX_ANGRY) {   // fast red/blue swap: nothing else the box does looks like it
+    if ((e / 120) % 2) setRGB(0, 0, 255); else setRGB(255, 0, 0);
+    return;
+  }
+  if (inOverlay && L.p >= P_FX_SOLVED) {
+    unsigned long g = e;   // time into the green part
+    if (L.p != P_FX_SOLVED) {   // reward / both start with the rainbow
+      if (e < FX_RAINBOW_MS) { uint8_t r, gg, b; hsv((e % 1500) / 1500.0f * 360, r, gg, b); setRGB(r, gg, b); return; }
+      if (L.p == P_FX_REWARD) { setRGB(0, 0, 0); return; }
+      g = e - FX_RAINBOW_MS;
+    }
+    float k = g < 1500 ? g / 1500.0f                                  // brightens
+            : g < 4500 ? (((g - 1500) / 250) % 2 ? 0.0f : 1.0f)       // blinks
+            : g < FX_SOLVED_MS ? 1.0f - (g - 4500) / 30000.0f : 0;      // fades out over 30 s
+    k = k * k;   // eyes see brightness on a curve: makes the fade look even
+    setRGB(0, 255 * k, 40 * k);
+    return;
+  }
   uint16_t per = L.period ? L.period : 3000;
   float ph = (t % per) / (float)per;   // 0..1
   float k = 1;
@@ -335,6 +360,7 @@ bool relayCall(const String &extra) {
   // Body, line by line:
   //   v1 <pattern> <r> <g> <b> <periodMs>   what the light shows
   //   update                                 check for new firmware now
+  //   fx <id> <solved|reward|both>           a one-off show, played once per id (kept across restarts)
   bool good = false;
   int start = 0;
   while (start < (int)body.length()) {
@@ -352,6 +378,19 @@ bool relayCall(const String &extra) {
       }
     } else if (line == "update") {
       otaNow = true;
+    } else if (line.startsWith("fx ")) {
+      int sp = line.indexOf(' ', 3);
+      String id = sp > 0 ? line.substring(3, sp) : "", name = sp > 0 ? line.substring(sp + 1) : "";
+      if (id.length() && id != prefs.getString("fx", "")) {
+        prefs.putString("fx", id);
+        Serial.printf("one-off show: %s\n", name.c_str());
+        if (name == "solved") flash(P_FX_SOLVED, 0, 0, 0, 1000, FX_SOLVED_MS);
+        else if (name == "reward") flash(P_FX_REWARD, 0, 0, 0, 1000, FX_RAINBOW_MS);
+        else if (name == "both") flash(P_FX_BOTH, 0, 0, 0, 1000, FX_RAINBOW_MS + FX_SOLVED_MS);
+        else if (name == "angry") flash(P_FX_ANGRY, 0, 0, 0, 1000, FX_ANGRY_MS);
+        else name = "";   // a show this firmware doesn't know: skip it
+        if (name.length()) fxStarted = true;
+      }
     } else if (line.startsWith("ERR")) {
       Serial.println(line);
       if (line.indexOf("unknown device") >= 0) wrongLink = true;
@@ -389,14 +428,16 @@ void poll() {
   }
   if (kind) {
     String q = String("press=") + (kind == 2 ? "long" : "short") + "&pid=" + String(id);
+    fxStarted = false;
     if (relayCall(q)) {
       portENTER_CRITICAL(&pressMux);
       if (pressId == id) pendingKind = 0;   // a newer press arrived meanwhile? keep that one
       portEXIT_CRITICAL(&pressMux);
       if (pendingKind == 0) { prefs.remove("pend"); prefs.remove("pid"); }
       markHealthy();
-      flash(P_BLINK, serverLook.r ? serverLook.r : 255, serverLook.g ? serverLook.g : 255,
-            serverLook.b ? serverLook.b : 255, 300, 1500);   // "got it" in the new status colour
+      if (!fxStarted)   // the relay's own show (e.g. the angry siren) is the answer this time
+        flash(P_BLINK, serverLook.r ? serverLook.r : 255, serverLook.g ? serverLook.g : 255,
+              serverLook.b ? serverLook.b : 255, 300, 1500);   // "got it" in the new status colour
     } else {
       online = millis() - lastOk < OFFLINE_SHOW_MS;
       flash(P_BLINK, 255, 0, 0, 250, 1500);   // red blinks: couldn't send, will keep trying

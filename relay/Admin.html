@@ -133,7 +133,9 @@
   const pill = (el, b) => { const on = b && Date.now() - b.at < LIVE;
     el.className = 'pill ' + (on ? 'ok' : 'bad'); el.textContent = b ? (on ? '● box online' : '○ box seen ' + ago(b.at)) + ' · v' + b.fw : '○ box not seen in the last 6 hours'; };
   const boots = (el, b) => { el.textContent = b && b.length ? 'Box started: ' + b.map(x => `${x.why} ${ago(x.at)}`).join(' · ') : ''; };
-  const swatch = led => { const p = led.split(' '); return p[1] === 'off' ? '⚫ off' : `<span class="swatch" style="background:${p[1] === 'rainbow' ? 'linear-gradient(90deg,red,orange,green,blue)' : `rgb(${p[2]},${p[3]},${p[4]})`}"></span>${p[1]}`; };
+  const swatch = all => { const [led, fx] = all.split('\n'), p = led.split(' ');
+    const show = fx ? ` · one-off show: ${esc(fx.split(' ')[2])}` : '';
+    return (p[1] === 'off' ? '⚫ off' : `<span class="swatch" style="background:${p[1] === 'rainbow' ? 'linear-gradient(90deg,red,orange,green,blue)' : `rgb(${p[2]},${p[3]},${p[4]})`}"></span>${p[1]}`) + show; };
   const refresh = () => call('adminView').then(render);
   const admin = (btn, action, args, msg) => busy(btn, call(action, args)).then(v => { render(v); if (msg) toast(msg); });
   const act = (gift) => (btn, type, data, msg) => busy(btn, call('act', { gift, type, data })).then(refresh).then(() => msg && toast(msg));

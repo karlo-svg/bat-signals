@@ -24,7 +24,10 @@ const ALERT_COOLDOWN_S = 60;
 const LED_CACHE_S = 45;   // any change clears it at once; this only paces the read quota
 const CHUNK = 8000;                 // Script Properties hold at most 9 KB per value
 const PRESS_AMBER_MS = 60 * 1000;   // puzzle light: amber for a minute after a press, then blue
+const PRESS_BLUE_MS = 5 * 60 * 1000; // ...and off 5 min after the press: "if the blue fades to nothing in 5 minutes it did its job" (Karlo, 25 Dec)
+const ANGRY_FX_MS = 2 * 60 * 1000;   // the "go look at your case" siren is offered this long after a repeat press
 const READY_GREEN_MS = 5 * 60 * 1000;    // "your juice is ready" green: Karlo found 20 min too long (24 Dec)
+const FX_WINDOW_MS = 10 * 60 * 1000;    // puzzle one-off shows (solved / reward) are offered this long, so a late poll still gets them
 
 // Light looks: [pattern, r, g, b, periodMs]. Change colours here; boxes pick it up within ~20 s.
 const LOOKS = {
@@ -51,12 +54,28 @@ function juiceLook_(s, meta) {
   return 'off';
 }
 
-/** What the puzzle box shows (colours agreed with Karlo, 23 Dec). */
+/** What the puzzle box shows (colours agreed with Karlo, 23 Dec; solved/reward made one-off shows 25 Dec:
+ *  green all day "is gonna heat up and be a waste of energy"). After a solve or a reward the light rests off. */
 function puzzleLook_(s, meta) {
-  if (s.ready) return 'party';                                // reward ready to claim
-  if (s.today) return 'greenBreathe';                         // solved today
-  if (s.pressed) return meta.pressedAt && now_() - meta.pressedAt < PRESS_AMBER_MS ? 'amber' : 'blueBreathe';
+  if (s.ready || s.today) return 'off';                       // the one-off show below did the celebrating
+  if (s.pressed && meta.pressedAt) {
+    const since = now_() - meta.pressedAt;
+    return since < PRESS_AMBER_MS ? 'amber' : since < PRESS_BLUE_MS ? 'blueBreathe' : 'off';
+  }
   return 'off';
+}
+
+/** A one-off show for the puzzle box, offered for FX_WINDOW_MS. The box (v10+) plays each id once, even
+ *  across restarts. solved = green brightens, blinks, then fades out over ~30 s; reward = one quick rainbow;
+ *  both = the day-7 solve; angry = pressed again while today's case sits unsolved (red/blue siren). Returns '' or 'fx <id> <name>'. */
+function puzzleFx_(s, meta) {
+  const now = now_(), fresh = t => t && now - t < FX_WINDOW_MS;
+  const won = s.ready && fresh(meta.readyAt), solved = s.today && fresh(meta.solvedAt);
+  if (won && solved) return 'fx ' + meta.solvedAt + ' both';
+  if (won) return 'fx ' + meta.readyAt + ' reward';
+  if (solved) return 'fx ' + meta.solvedAt + ' solved';
+  if (s.pressed && !s.today && meta.angryAt && now - meta.angryAt < ANGRY_FX_MS) return 'fx ' + meta.angryAt + ' angry';
+  return '';
 }
 
 // ------------------------------------------------------------------ setup
@@ -225,7 +244,9 @@ function current_(g) {
   if (g === 'juice') {
     while (rec.state.day < want && guard++ < 400) rec.state = JuiceRules.act(rec.state, 'nextDay');
   } else {
+    const wasReady = !!rec.state.ready;
     while (rec.state.day < want + 1 && guard++ < 400) rec.state = PuzzleRules.nextDay(rec.state);
+    if (rec.state.ready && !wasReady) rec.meta.readyAt = now_();   // a forgiven miss can finish the week overnight
   }
   // Letters the rules wrote overnight (e.g. "Delivered" for a juice left in progress) stay in the
   // page's inbox but are not emailed at midnight.
@@ -238,8 +259,9 @@ function change_(g, fn) {
   return withLock_(() => {
     const cur = current_(g);
     const rec = cur.rec;
-    const before = JSON.stringify(rec.state);
+    const before = JSON.stringify(rec.state), wasReady = !!rec.state.ready;
     const res = fn(rec) || {};
+    if (g === 'puzzle' && rec.state.ready && !wasReady) rec.meta.readyAt = now_();   // the box's one-off rainbow
     if (JSON.stringify(rec.state) !== before || cur.rolled || res.save) {
       if (g === 'juice') sendJuiceMail_(rec);
       saveRec_(g, rec);
@@ -293,16 +315,22 @@ function ledLine_(g, rec) {
   const ov = (getConfig_()[g] || {}).override;
   if (ov && (!ov.until || ov.until > Date.now())) return 'v1 ' + [ov.pattern, ov.r, ov.g, ov.b, ov.period].join(' ');
   const name = g === 'juice' ? juiceLook_(rec.state, rec.meta) : puzzleLook_(rec.state, rec.meta);
-  return 'v1 ' + (LOOKS[name] || LOOKS.off).join(' ');
+  const fx = g === 'puzzle' ? puzzleFx_(rec.state, rec.meta) : '';
+  return 'v1 ' + (LOOKS[name] || LOOKS.off).join(' ') + (fx ? '\n' + fx : '');
 }
 
 /** The light line as one box gets it: v7+ boxes dim everything themselves (their own flashes too),
  *  so they get the brightness as a 6th number; older boxes get the colour already dimmed. */
 function boxLine_(g, line, fw) {
   const pct = Math.max(5, Math.min(100, Number((getConfig_()[g] || {}).bright) || 100));
-  const p = line.split(' ');   // v1 pattern r g b period
-  if (Number(fw) >= 7) return line + ' ' + pct;
-  return ['v1'].concat(dim_(p.slice(1), pct)).join(' ');
+  let [look, fx] = line.split('\n');
+  if (fx && !(Number(fw) >= 10)) {   // boxes before v10 can't play one-off shows: the old steady look while it's fresh
+    if (!/ angry$/.test(fx)) look = 'v1 ' + LOOKS[/ solved$/.test(fx) ? 'greenBreathe' : 'party'].join(' ');
+    fx = '';
+  }
+  const p = look.split(' ');   // v1 pattern r g b period
+  const out = Number(fw) >= 7 ? look + ' ' + pct : ['v1'].concat(dim_(p.slice(1), pct)).join(' ');
+  return fx ? out + '\n' + fx : out;
 }
 
 /** Brightness (Setup tab, % per box) scales the colour; a channel that was on never drops to 0, so the hue holds. */
@@ -322,6 +350,7 @@ function press_(g, rec) {
     rec.state = JuiceRules.act(s, 'press');
     return;
   }
+  if (rec.state.pressed && !rec.state.today) rec.meta.angryAt = now;   // pressed again, case still waiting: siren, blue restarts
   rec.state = PuzzleRules.press(rec.state);
   const quiet = rec.meta.lastAlert && now - rec.meta.lastAlert < ALERT_COOLDOWN_S * 1000;
   if (!quiet) { rec.meta.lastAlert = now; sendPuzzleLetter_(rec); }
