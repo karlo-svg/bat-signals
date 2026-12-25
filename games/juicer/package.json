@@ -1,0 +1,24 @@
+{
+  "name": "juice-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:live": "node tools/live.mjs",
+    "check": "node tests/orders.mjs",
+    "test": "npm run check && npm run build && node tests/save.mjs && node tests/play.mjs"
+  },
+  "dependencies": {
+    "matter-js": "0.20.0",
+    "motion": "^12.23.12",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.5.2",
+    "axe-core": "^4.10.3",
+    "vite": "^6.3.5"
+  }
+}

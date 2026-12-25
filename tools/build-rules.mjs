@@ -1,14 +1,14 @@
 // Bundles the two pages' rule files into Apps Script files:
-//   node tools/build-rules.mjs <juicer folder> <pun-nett-square folder>
+//   node tools/build-rules.mjs        (needs `npm install` in games/juicer first, for esbuild)
 // Output: relay/RulesJuice.gs (global JuiceRules) and relay/RulesPuzzle.gs (global PuzzleRules).
 // Re-run whenever either page's rules change, then paste the two files into Apps Script.
-import { build } from 'esbuild';
 import path from 'node:path';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 
-const [juicer, puzzle] = process.argv.slice(2).map((p) => path.resolve(p));
-if (!juicer || !puzzle) { console.error('usage: node tools/build-rules.mjs <juicer> <pun-nett-square>'); process.exit(1); }
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const juicer = path.join(root, 'games/juicer'), puzzle = path.join(root, 'games/pun-nett-square');
+const { build } = createRequire(path.join(juicer, 'package.json'))('esbuild');
 const alias = { name: 'alias', setup(b) {
   b.onResolve({ filter: /^(JUICER|PUZZLE)\// }, (a) => ({ path: path.join(a.path.startsWith('JUICER') ? juicer : puzzle, a.path.split('/').slice(1).join('/')) }));
 } };
