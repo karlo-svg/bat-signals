@@ -41,7 +41,7 @@ var JuiceRules = (() => {
     warning: () => warning
   });
 
-  // ../../../mnt/attach/project-files/bat-signals/juicer/src/fruit.js
+  // games/juicer/src/fruit.js
   var svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">${body}</svg>`;
   var leaf = (x, y, r, c = "#3f8f3a") => `<path d="M${x} ${y}c4-14 16-17 26-14-2 11-13 18-26 14z" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`;
   var shine = (x = 32, y = 38) => `<ellipse cx="${x}" cy="${y}" rx="7" ry="12" transform="rotate(28 ${x} ${y})" fill="#fff" opacity=".45"/>`;
@@ -271,7 +271,7 @@ var JuiceRules = (() => {
     return id === "ginger" ? "Ginger" : ((_a = FRUIT[id]) == null ? void 0 : _a.label) || id;
   };
 
-  // ../../../mnt/attach/project-files/bat-signals/juicer/src/house.js
+  // games/juicer/src/house.js
   var MENU = [
     { id: "red", name: "House Red", items: { beet: 1, apple: 2, carrot: 2 }, ginger: true, line: "The usual. Stains everything it loves." },
     { id: "dracula", name: "The Dracula", items: { pomegranate: 1, beet: 1, apple: 1 }, line: "Looks like evidence." },
@@ -283,7 +283,7 @@ var JuiceRules = (() => {
   ];
   var needs = (o) => [...Object.keys(o.items), ...o.ginger ? ["ginger"] : []];
 
-  // ../../../mnt/project-files/bat-signals/juicer/src/orders.js
+  // games/juicer/src/orders.js
   var SAVED = 13;
   var own = (id) => {
     const m = MENU.find((x) => x.id === id);
@@ -478,7 +478,7 @@ var JuiceRules = (() => {
     return w.length < 2 ? w.join("") : w.slice(0, -1).join(", ") + " and " + w[w.length - 1];
   };
 
-  // ../../../mnt/project-files/bat-signals/juicer/src/house.js
+  // games/juicer/src/house.js
   var MENU2 = [
     { id: "red", name: "House Red", items: { beet: 1, apple: 2, carrot: 2 }, ginger: true, line: "The usual. Stains everything it loves." },
     { id: "dracula", name: "The Dracula", items: { pomegranate: 1, beet: 1, apple: 1 }, line: "Looks like evidence." },
@@ -513,7 +513,7 @@ var JuiceRules = (() => {
   }
   var recipe = (o) => [...Object.entries(o.items).sort((a, b) => b[1] - a[1]).map(([k, n2]) => amount(k, n2)), ...o.ginger ? ["a small coin of ginger"] : []];
 
-  // ../../../mnt/project-files/bat-signals/juicer/src/fruit.js
+  // games/juicer/src/fruit.js
   var svg2 = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">${body}</svg>`;
   var leaf2 = (x, y, r, c = "#3f8f3a") => `<path d="M${x} ${y}c4-14 16-17 26-14-2 11-13 18-26 14z" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`;
   var shine2 = (x = 32, y = 38) => `<ellipse cx="${x}" cy="${y}" rx="7" ry="12" transform="rotate(28 ${x} ${y})" fill="#fff" opacity=".45"/>`;

@@ -446,7 +446,7 @@ function emailAction_(q, role) {
   return note_(emailDo_(q), [['Open the juice desk', links_().juice.desk]]);
 }
 
-/** One-tap answers from Karlo's emails (start an order, count a juice). Returns what to tell him. */
+/** One-tap answers from Karlo's emails (start an order, count a juice). Returns what to show. */
 function emailDo_(q) {
   let msg = '';
   change_('juice', rec => {

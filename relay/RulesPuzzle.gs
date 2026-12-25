@@ -37,7 +37,7 @@ var PuzzleRules = (() => {
     warmedUp: () => warmedUp
   });
 
-  // ../../../mnt/attach/project-files/bat-signals/pun-nett-square/src/families.js
+  // games/pun-nett-square/src/families.js
   var FAMILIES = [
     {
       id: "chili",
@@ -459,7 +459,7 @@ var PuzzleRules = (() => {
     }
   ];
 
-  // ../../../mnt/project-files/bat-signals/pun-nett-square/src/loop.js
+  // games/pun-nett-square/src/loop.js
   var WEEK = 7;
   var OOPS = 1;
   var fresh = () => ({
@@ -529,7 +529,7 @@ var PuzzleRules = (() => {
     return { ...s, ready: false, run: [], points: 0, rewards: [...s.rewards, { choice, day: s.day }], stage: "redeemed" };
   }
 
-  // ../../../mnt/project-files/bat-signals/pun-nett-square/src/families.js
+  // games/pun-nett-square/src/families.js
   var FAMILIES2 = [
     {
       id: "chili",

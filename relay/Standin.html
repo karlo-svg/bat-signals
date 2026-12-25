@@ -61,7 +61,7 @@
           : s.today ? `<div class="big">✅ Today's case is solved</div><div>Score ${s.today.total}. A fresh one unlocks tomorrow.</div>`
           : s.pressed ? `<div class="big">🧩 Case ${s.next + 1} is unlocked</div><div>The puzzle goes here.</div>`
           : '<div class="big">No case today yet</div><div>Press the button on the box.</div>';
-      if (K() && !s.pressed) moves.push(['Press her button (as if on the box)', 'press']);
+      if (K() && !s.pressed) moves.push(['Press the button (as if on the box)', 'press']);
       if (s.pressed && !s.today && !s.ready) moves.push(['Mark today\'s case solved (test, score 80)', 'solve', { result: { total: 80 } }]);
       if (s.ready) { moves.push(['Redeem: game day', 'redeem', { choice: 'game day' }]); moves.push(['Redeem: next game', 'redeem', { choice: 'next game' }]); }
       more = `<h2>This week</h2><div>${s.run.map(d => d === 'S' ? '✓' : 'oops').join(' · ') || 'Not started'}</div><div class="muted tiny">Day ${s.day}. Points ${s.points}. Rewards so far: ${s.rewards.length}</div>`;

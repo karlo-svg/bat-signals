@@ -11,6 +11,8 @@ Two Christmas gifts, each a small Wi-Fi box with one button and one light. Press
 - **JuiceTracker** 🍊 A press opens the juice bar. They slice fruit to fill a glass, and the full glass is the order. Karlo gets an email with one-tap answers: *Juice in progress* or *Missing ingredients*.
 - **The Pun-nett Square** 🧩 A press unlocks one word puzzle a day. A week of solved days, with one miss forgiven, earns a real-world reward.
 
+It was also a practice run at taking an idea all the way to something delivered: ideas, prototypes, play testing, refining, and deploying to connected devices, in five days. Karlo designed, directed and tested it, and loaded the hardware. Claude (Anthropic) wrote the code.
+
 ## See it work
 
 | Play for a juice | The order is in | The daily puzzle |
