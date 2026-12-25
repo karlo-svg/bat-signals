@@ -1,6 +1,8 @@
 # Secrets and personal data: links, keys and emails live in Apps Script properties only
 *.json
 !relay/appsscript.json
+!games/*/package.json
+!games/*/package-lock.json
 *.key
 *.pem
 secrets*
@@ -17,4 +19,4 @@ dist/
 .vscode/
 .DS_Store
 node_modules/
-node_modules
+games/*/tests/shots/

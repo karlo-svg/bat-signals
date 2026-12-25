@@ -97,7 +97,8 @@ The colours live in `LOOKS`, `juiceLook_` and `puzzleLook_` in `relay/Code.gs`; 
 | Folder | What it is |
 |---|---|
 | [`firmware/`](firmware/batsignal) | The box: Wi-Fi setup, button, light, self-update |
-| [`relay/`](relay) | The Apps Script web app: state, rules, emails, control page. `Page_*.html` are the built game pages (React, Vite); `Rules*.gs` are generated |
+| [`relay/`](relay) | The Apps Script web app: state, rules, emails, control page. `Page_*.html` and `Rules*.gs` are built from `games/` |
+| [`games/`](games) | Source and tests for [JuiceTracker](games/juicer) and [The Pun-nett Square](games/pun-nett-square), in React. The puzzle source holds every answer |
 | [`relay-src/`](relay-src) | Entry points for the rules bundles |
 | [`site/`](site) | The small loader that opens the game pages on GitHub Pages |
 | [`tools/`](tools) | Local preview of the relay, and the rules builder |
