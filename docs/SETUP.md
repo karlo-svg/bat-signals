@@ -30,7 +30,7 @@ About 30 minutes the first time. You need: a Google account, Chrome on a compute
 8. On the control page, tab **⚙️ Setup**: paste the **/exec Web app URL** from step 6 into **Web app address**. This is what makes every link and email public; until it's saved, a red warning shows at the top. Then type the names and the three email addresses (each one sits under its gift: 🍊 JuiceTracker or 🧩 Pun-nett Square). **Until handover, use your own addresses for both recipients**, so nobody gets test emails before the gift. Check the time zone is right (e.g. America/Los_Angeles). Tap **Save**, then tap each **Test email** button and check the inboxes (look in spam the first time). If Google refuses an email, the page says so and lists it under **Email problems**. The links in the 🔗 Links card now end in /exec: bookmark the control page link from there on your phone.
 9. Open each person's page link once on your phone to check it loads.
 
-9. **Game pages on GitHub Pages (recommended).** Google's own page hosting breaks with "Sorry, unable to open the file" in a browser signed into more than one Google account. To avoid it, the two game pages are also published at **https://karlo-svg.github.io/bat-signals/** and fetch everything from the relay. Turn it on once: on GitHub, repo **Settings → Pages → Source: GitHub Actions**. Then on the control page, tab ⚙️ Setup, put `https://karlo-svg.github.io/bat-signals/` in **Game pages address** and Save. Every page link and email now opens there; the boxes and your control page stay on Google. Leave the box blank to go back to Google-served pages.
+10. **Game pages on GitHub Pages (recommended).** Google's own page hosting breaks with "Sorry, unable to open the file" in a browser signed into more than one Google account. To avoid it, the two game pages are also published at **https://karlo-svg.github.io/bat-signals/** and fetch everything from the relay. Turn it on once: on GitHub, repo **Settings → Pages → Source: GitHub Actions**. Then on the control page, tab ⚙️ Setup, put `https://karlo-svg.github.io/bat-signals/` in **Game pages address** and Save. Every page link and email now opens there; the boxes and your control page stay on Google. Leave the box blank to go back to Google-served pages.
 
 **If you change the code later:** paste the changed file, save, then **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy**. That keeps every link the same. (A *New deployment* would make new links.)
 
@@ -64,7 +64,7 @@ On the control page, Setup tab: swap in that person's real email address and Sav
 
 If the wrong link was pasted, the same 12-second hold reopens the form, where you can paste the right link. Letting go between 5 and 12 seconds cancels: nothing is sent.
 
-**If something goes wrong later:** a slow dim red blink means the box can't reach the internet (it keeps retrying and restarts itself every 15 minutes). New Wi-Fi password at their place? Do the 12-second hold and steps 3-5 again. The **Press the button (test)** button on your control page works as a remote press on the real gift.
+**If something goes wrong later:** a slow dim red blink means the box can't reach the internet (it keeps retrying and redials the Wi-Fi and restarts itself after 5 minutes offline). New Wi-Fi password at their place? Do the 12-second hold and steps 3-5 again. The **Press the button (test)** button on your control page works as a remote press on the real gift.
 
 ## Part 3. Try it
 
