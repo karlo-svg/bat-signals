@@ -90,7 +90,7 @@ var PuzzleRules = (() => {
     {
       id: "flour",
       rows: ["Cooking verbs", "Parts of the eye", "Colors"],
-      cols: ["Ways to hit", "Flowers", "Hiding TEA"],
+      cols: ["Done to a hide", "Flowers", "Hiding TEA"],
       words: ["WHIP", "FLOUR", "STEAM", "LASH", "IRIS", "TEAR", "TAN", "VIOLET", "TEAL"],
       imp: 1,
       given: [3, 8],
@@ -582,7 +582,7 @@ var PuzzleRules = (() => {
     {
       id: "flour",
       rows: ["Cooking verbs", "Parts of the eye", "Colors"],
-      cols: ["Ways to hit", "Flowers", "Hiding TEA"],
+      cols: ["Done to a hide", "Flowers", "Hiding TEA"],
       words: ["WHIP", "FLOUR", "STEAM", "LASH", "IRIS", "TEAR", "TAN", "VIOLET", "TEAL"],
       imp: 1,
       given: [3, 8],
