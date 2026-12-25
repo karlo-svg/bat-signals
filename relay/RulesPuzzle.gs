@@ -90,7 +90,7 @@ var PuzzleRules = (() => {
     {
       id: "flour",
       rows: ["Cooking verbs", "Parts of the eye", "Colors"],
-      cols: ["Done to a hide", "Flowers", "Hiding TEA"],
+      cols: ["Done to a hide", "Things that bloom", "Hiding TEA"],
       words: ["WHIP", "FLOUR", "STEAM", "LASH", "IRIS", "TEAR", "TAN", "VIOLET", "TEAL"],
       imp: 1,
       given: [3, 8],
@@ -106,8 +106,8 @@ var PuzzleRules = (() => {
     {
       id: "pie",
       rows: ["River", "Bakery", "Tiny amounts"],
-      cols: ["Rhymes with RED", "On your head", "Greek letters"],
-      words: ["BED", "MOUTH", "DELTA", "BREAD", "BUN", "PIE", "SHRED", "HAIR", "IOTA"],
+      cols: ["Detective work", "On your head", "Greek letters"],
+      words: ["SOURCE", "MOUTH", "DELTA", "PROOF", "BUN", "PIE", "TRACE", "HAIR", "IOTA"],
       imp: 5,
       given: [0, 8],
       not: "The Greek letter is PI. No E, no crust.",
@@ -169,9 +169,9 @@ var PuzzleRules = (() => {
     },
     {
       id: "litter",
-      rows: ["College", "Outside the house", "Trash"],
+      rows: ["College", "In the garden", "Trash"],
       cols: ["Units", "Sounds like two letters", "Card table"],
-      words: ["DEGREE", "ESSAY", "CLUB", "YARD", "IVY", "DECK", "LITTER", "EMPTY", "DISCARD"],
+      words: ["DEGREE", "ESSAY", "CLUB", "YARD", "IVY", "SPADE", "LITTER", "EMPTY", "DISCARD"],
       imp: 6,
       given: [4],
       not: "The unit is a LITER, with one T. This one belongs in the bin.",
@@ -228,7 +228,7 @@ var PuzzleRules = (() => {
       lanes: [
         { words: ["ROULETTE", "BLACKJACK", "SLOTS"], label: "Actual casino games", why: "Real casino games. STEAK is only on the menu there." },
         { words: ["BUTTER", "POCKET", "CARVING"], label: "Kinds of knife", real: true, why: "Butter knife, pocket knife, carving knife, STEAK knife." },
-        { words: ["GARLIC", "SUNLIGHT", "CROSS"], label: "Stops a vampire", why: "Those stop a vampire. So does a STAKE, but that is the other spelling." }
+        { words: ["GARLIC", "SUNLIGHT", "CRUCIFIX"], label: "Stops a vampire", why: "Those stop a vampire. So does a STAKE, but that is the other spelling." }
       ],
       also: { POT: { c: [1] }, RACK: { r: [1] }, LINE: { c: [0] } }
     },
@@ -315,8 +315,8 @@ var PuzzleRules = (() => {
     {
       id: "flea",
       rows: ["Bugs", "Hardware store", "Keyboard keys"],
-      cols: ["Ways to leave", "Hides a place to go", "Hides a tree"],
-      words: ["FLEA", "GRASSHOPPER", "FIREFLY", "BOLT", "MALLET", "WELDER", "ESCAPE", "SPACE", "SLASH"],
+      cols: ["Ways to leave", "Hides a place to go", "Sports words"],
+      words: ["FLEA", "GRASSHOPPER", "CRICKET", "BOLT", "MALLET", "HAMMER", "ESCAPE", "SPACE", "RETURN"],
       imp: 0,
       given: [5, 7],
       not: "To run away is to FLEE, with two Es. This one just itches.",
@@ -331,8 +331,8 @@ var PuzzleRules = (() => {
     {
       id: "lynx",
       rows: ["Cats", "Fairy tales", "Weather"],
-      cols: ["Hides a kitchen thing", "On the internet", "Hides a number"],
-      words: ["PANTHER", "LYNX", "KITTEN", "POTION", "TROLL", "THRONE", "HURRICANE", "CLOUD", "CYCLONE"],
+      cols: ["Hides a kitchen thing", "On the internet", "In the X-Men"],
+      words: ["PANTHER", "LYNX", "SABRETOOTH", "POTION", "TROLL", "BEAST", "HURRICANE", "CLOUD", "STORM"],
       imp: 1,
       given: [0, 8],
       not: "On a web page they are LINKS. This one has tufted ears.",
@@ -364,7 +364,7 @@ var PuzzleRules = (() => {
       id: "sole",
       rows: ["Parts of a shoe", "Buildings", "Tools"],
       cols: ["On your body", "Music", "Hides a playing card"],
-      words: ["TONGUE", "SOLE", "LACE", "TEMPLE", "HOUSE", "PALACE", "NAIL", "DRILL", "JACKHAMMER"],
+      words: ["TONGUE", "SOLE", "LACE", "TEMPLE", "HOUSE", "TENEMENT", "NAIL", "DRILL", "JACKHAMMER"],
       imp: 1,
       given: [0, 8],
       not: "The music is SOUL. This one is under your shoe.",
@@ -396,8 +396,8 @@ var PuzzleRules = (() => {
     {
       id: "patients",
       rows: ["At the doctor", "At the dentist", "In court"],
-      cols: ["Ways to look", "Virtues", "Drop the first letter"],
-      words: ["SCAN", "PATIENTS", "GOWN", "SCOPE", "WISDOM", "FLOSS", "PEER", "JUSTICE", "BAIL"],
+      cols: ["Ways to look", "Virtues", "Things you take"],
+      words: ["SCAN", "PATIENTS", "PILL", "SCOPE", "WISDOM", "IMPRESSION", "PEER", "JUSTICE", "STAND"],
       imp: 1,
       given: [4, 6],
       not: "The virtue is PATIENCE. These are the people in the waiting room.",
@@ -407,7 +407,7 @@ var PuzzleRules = (() => {
         { words: ["HEARTS", "RUMMY", "WHIST"], label: "Card games, like PATIENCE", why: "Card games. Patience is one too, but with the other spelling." },
         { words: ["VISITORS", "NURSES", "SURGEONS"], label: "People in a hospital", real: true, why: "Visitors, nurses, surgeons and PATIENTS. All people you find in a hospital." }
       ],
-      also: { SCAN: { c: [2] }, SCOPE: { c: [2] }, GOWN: { r: [2] } }
+      also: { SCAN: { c: [2] } }
     },
     {
       id: "symbol",
@@ -427,9 +427,9 @@ var PuzzleRules = (() => {
     },
     {
       id: "weight",
-      rows: ["At a hotel", "On stage", "Boxing"],
+      rows: ["At a hotel", "At the theater", "Boxing"],
       cols: ["Soccer words", "Dog commands", "Shapes"],
-      words: ["BOOKING", "STAY", "STAR", "BOX", "BOW", "CIRCLE", "CORNER", "WEIGHT", "RING"],
+      words: ["BOOKING", "STAY", "STAR", "BOX", "BOW", "CIRCLE", "CORNER", "WEIGHT", "CROSS"],
       imp: 7,
       given: [0, 5],
       not: "The command is WAIT. This one is what the scales say.",
@@ -439,12 +439,12 @@ var PuzzleRules = (() => {
         { words: ["HEIGHT", "PULSE", "TEMPERATURE"], label: "Checked at a check-up", real: true, why: "Height, pulse, temperature and WEIGHT all get checked at a check-up." },
         { words: ["PAUSE", "LINGER", "HOLD"], label: "Means the same as WAIT", why: "They all mean wait. That is the other spelling." }
       ],
-      also: { STAR: { r: [1] }, BOX: { r: [2] } }
+      also: { STAR: { r: [1] }, BOX: { r: [2] }, CROSS: { c: [0] } }
     },
     {
       id: "straight",
       rows: ["Hair types", "At the pub", "Electricity"],
-      cols: ["Tastes", "Things you pay", "Water words"],
+      cols: ["Tastes", "Things you pay", "Made of water"],
       words: ["GREASY", "FINE", "STRAIGHT", "SOUR", "TAB", "POOL", "HOT", "CHARGE", "CURRENT"],
       imp: 2,
       given: [3, 7],
@@ -582,7 +582,7 @@ var PuzzleRules = (() => {
     {
       id: "flour",
       rows: ["Cooking verbs", "Parts of the eye", "Colors"],
-      cols: ["Done to a hide", "Flowers", "Hiding TEA"],
+      cols: ["Done to a hide", "Things that bloom", "Hiding TEA"],
       words: ["WHIP", "FLOUR", "STEAM", "LASH", "IRIS", "TEAR", "TAN", "VIOLET", "TEAL"],
       imp: 1,
       given: [3, 8],
@@ -598,8 +598,8 @@ var PuzzleRules = (() => {
     {
       id: "pie",
       rows: ["River", "Bakery", "Tiny amounts"],
-      cols: ["Rhymes with RED", "On your head", "Greek letters"],
-      words: ["BED", "MOUTH", "DELTA", "BREAD", "BUN", "PIE", "SHRED", "HAIR", "IOTA"],
+      cols: ["Detective work", "On your head", "Greek letters"],
+      words: ["SOURCE", "MOUTH", "DELTA", "PROOF", "BUN", "PIE", "TRACE", "HAIR", "IOTA"],
       imp: 5,
       given: [0, 8],
       not: "The Greek letter is PI. No E, no crust.",
@@ -661,9 +661,9 @@ var PuzzleRules = (() => {
     },
     {
       id: "litter",
-      rows: ["College", "Outside the house", "Trash"],
+      rows: ["College", "In the garden", "Trash"],
       cols: ["Units", "Sounds like two letters", "Card table"],
-      words: ["DEGREE", "ESSAY", "CLUB", "YARD", "IVY", "DECK", "LITTER", "EMPTY", "DISCARD"],
+      words: ["DEGREE", "ESSAY", "CLUB", "YARD", "IVY", "SPADE", "LITTER", "EMPTY", "DISCARD"],
       imp: 6,
       given: [4],
       not: "The unit is a LITER, with one T. This one belongs in the bin.",
@@ -720,7 +720,7 @@ var PuzzleRules = (() => {
       lanes: [
         { words: ["ROULETTE", "BLACKJACK", "SLOTS"], label: "Actual casino games", why: "Real casino games. STEAK is only on the menu there." },
         { words: ["BUTTER", "POCKET", "CARVING"], label: "Kinds of knife", real: true, why: "Butter knife, pocket knife, carving knife, STEAK knife." },
-        { words: ["GARLIC", "SUNLIGHT", "CROSS"], label: "Stops a vampire", why: "Those stop a vampire. So does a STAKE, but that is the other spelling." }
+        { words: ["GARLIC", "SUNLIGHT", "CRUCIFIX"], label: "Stops a vampire", why: "Those stop a vampire. So does a STAKE, but that is the other spelling." }
       ],
       also: { POT: { c: [1] }, RACK: { r: [1] }, LINE: { c: [0] } }
     },
@@ -807,8 +807,8 @@ var PuzzleRules = (() => {
     {
       id: "flea",
       rows: ["Bugs", "Hardware store", "Keyboard keys"],
-      cols: ["Ways to leave", "Hides a place to go", "Hides a tree"],
-      words: ["FLEA", "GRASSHOPPER", "FIREFLY", "BOLT", "MALLET", "WELDER", "ESCAPE", "SPACE", "SLASH"],
+      cols: ["Ways to leave", "Hides a place to go", "Sports words"],
+      words: ["FLEA", "GRASSHOPPER", "CRICKET", "BOLT", "MALLET", "HAMMER", "ESCAPE", "SPACE", "RETURN"],
       imp: 0,
       given: [5, 7],
       not: "To run away is to FLEE, with two Es. This one just itches.",
@@ -823,8 +823,8 @@ var PuzzleRules = (() => {
     {
       id: "lynx",
       rows: ["Cats", "Fairy tales", "Weather"],
-      cols: ["Hides a kitchen thing", "On the internet", "Hides a number"],
-      words: ["PANTHER", "LYNX", "KITTEN", "POTION", "TROLL", "THRONE", "HURRICANE", "CLOUD", "CYCLONE"],
+      cols: ["Hides a kitchen thing", "On the internet", "In the X-Men"],
+      words: ["PANTHER", "LYNX", "SABRETOOTH", "POTION", "TROLL", "BEAST", "HURRICANE", "CLOUD", "STORM"],
       imp: 1,
       given: [0, 8],
       not: "On a web page they are LINKS. This one has tufted ears.",
@@ -856,7 +856,7 @@ var PuzzleRules = (() => {
       id: "sole",
       rows: ["Parts of a shoe", "Buildings", "Tools"],
       cols: ["On your body", "Music", "Hides a playing card"],
-      words: ["TONGUE", "SOLE", "LACE", "TEMPLE", "HOUSE", "PALACE", "NAIL", "DRILL", "JACKHAMMER"],
+      words: ["TONGUE", "SOLE", "LACE", "TEMPLE", "HOUSE", "TENEMENT", "NAIL", "DRILL", "JACKHAMMER"],
       imp: 1,
       given: [0, 8],
       not: "The music is SOUL. This one is under your shoe.",
@@ -888,8 +888,8 @@ var PuzzleRules = (() => {
     {
       id: "patients",
       rows: ["At the doctor", "At the dentist", "In court"],
-      cols: ["Ways to look", "Virtues", "Drop the first letter"],
-      words: ["SCAN", "PATIENTS", "GOWN", "SCOPE", "WISDOM", "FLOSS", "PEER", "JUSTICE", "BAIL"],
+      cols: ["Ways to look", "Virtues", "Things you take"],
+      words: ["SCAN", "PATIENTS", "PILL", "SCOPE", "WISDOM", "IMPRESSION", "PEER", "JUSTICE", "STAND"],
       imp: 1,
       given: [4, 6],
       not: "The virtue is PATIENCE. These are the people in the waiting room.",
@@ -899,7 +899,7 @@ var PuzzleRules = (() => {
         { words: ["HEARTS", "RUMMY", "WHIST"], label: "Card games, like PATIENCE", why: "Card games. Patience is one too, but with the other spelling." },
         { words: ["VISITORS", "NURSES", "SURGEONS"], label: "People in a hospital", real: true, why: "Visitors, nurses, surgeons and PATIENTS. All people you find in a hospital." }
       ],
-      also: { SCAN: { c: [2] }, SCOPE: { c: [2] }, GOWN: { r: [2] } }
+      also: { SCAN: { c: [2] } }
     },
     {
       id: "symbol",
@@ -919,9 +919,9 @@ var PuzzleRules = (() => {
     },
     {
       id: "weight",
-      rows: ["At a hotel", "On stage", "Boxing"],
+      rows: ["At a hotel", "At the theater", "Boxing"],
       cols: ["Soccer words", "Dog commands", "Shapes"],
-      words: ["BOOKING", "STAY", "STAR", "BOX", "BOW", "CIRCLE", "CORNER", "WEIGHT", "RING"],
+      words: ["BOOKING", "STAY", "STAR", "BOX", "BOW", "CIRCLE", "CORNER", "WEIGHT", "CROSS"],
       imp: 7,
       given: [0, 5],
       not: "The command is WAIT. This one is what the scales say.",
@@ -931,12 +931,12 @@ var PuzzleRules = (() => {
         { words: ["HEIGHT", "PULSE", "TEMPERATURE"], label: "Checked at a check-up", real: true, why: "Height, pulse, temperature and WEIGHT all get checked at a check-up." },
         { words: ["PAUSE", "LINGER", "HOLD"], label: "Means the same as WAIT", why: "They all mean wait. That is the other spelling." }
       ],
-      also: { STAR: { r: [1] }, BOX: { r: [2] } }
+      also: { STAR: { r: [1] }, BOX: { r: [2] }, CROSS: { c: [0] } }
     },
     {
       id: "straight",
       rows: ["Hair types", "At the pub", "Electricity"],
-      cols: ["Tastes", "Things you pay", "Water words"],
+      cols: ["Tastes", "Things you pay", "Made of water"],
       words: ["GREASY", "FINE", "STRAIGHT", "SOUR", "TAB", "POOL", "HOT", "CHARGE", "CURRENT"],
       imp: 2,
       given: [3, 7],
